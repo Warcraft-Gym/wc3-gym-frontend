@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem render={<Link href={profileTo} />}><Icon name="mdi-account" />Profile</DropdownMenuItem>
-              {me?.user ? <DropdownMenuItem onClick={openBlockedTimes}><Icon name="mdi-calendar-remove" />Blocked times</DropdownMenuItem> : null}
+              {me?.user ? <DropdownMenuItem onClick={openBlockedTimes}><Icon name="mdi-calendar-clock" />Play times</DropdownMenuItem> : null}
               {canViewAs ? (
                 <>
                   <DropdownMenuSeparator />
@@ -187,7 +187,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <PlayerPanel />
         {/* A cup sign-up asks once about the cup announcements, over whatever page it came from */}
         <AnnouncementPrompt />
-        {/* Blocked times open over any page from Home, the profile and the account menu, and close back onto it */}
+        {/* Play times open over any page from Home, the profile and the account menu, and close back onto it */}
         {me?.user ? <BlockedTimesDialog /> : null}
       </main>
 

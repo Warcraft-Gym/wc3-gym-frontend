@@ -10,29 +10,33 @@ import { SimpleDatePicker } from "@/components/SimpleDatePicker";
 import { SimpleTimePicker } from "@/components/SimpleTimePicker";
 import { StatusAlert } from "@/components/StatusAlert";
 import { backendUrl, fetchWrapper } from "@/helpers";
-import { DAY_NAMES, asBlock, asBusy, blockFields, blockLine, busyFields, busyLine, mark, weekFree, zoneBody } from "@/helpers/blocks.mjs";
+import { DAY_NAMES, asBusy, blocksOf, busyFields, busyLine, mark, playLine, playRows, zoneBody } from "@/helpers/blocks.mjs";
 import { viewerZone } from "@/helpers/timezone.mjs";
 
-// A row is the editor's fields plus its own `key`; `was` is the row before an edit, `saved` what the backend holds
-type Row = { key: string; editing: boolean; id: number | null; label: string; saved?: string };
-type BlockRow = Row & { days: number[]; start: string; end: string; was?: BlockRow };
-type BusyRow = Row & { first: Date | null; last: Date | null; was?: BusyRow };
+// A row is the editor's fields plus its own `key`; `was` is the row before an edit, so a closed row is a stored one
+type Row = { key: string; editing: boolean };
+type PlayRow = Row & { days: number[]; start: string; end: string; was?: PlayRow };
+type BusyRow = Row & { id: number | null; label: string; saved?: string; first: Date | null; last: Date | null; was?: BusyRow };
 type SetRows<R> = React.Dispatch<React.SetStateAction<R[]>>;
-type Shape<R> = (row: R) => Record<string, unknown>;
 
 let nextKey = 0;
 const key = () => `row-${nextKey++}`;
 
-const blockRow = (row: unknown): BlockRow => ({ key: key(), editing: false, ...blockFields(row) });
+const playRow = (row: { days: number[]; start: string; end: string }): PlayRow => ({ key: key(), editing: false, ...row });
 const busyRow = (row: unknown): BusyRow => ({ key: key(), editing: false, ...busyFields(row) });
 
-const blockValid = (row: BlockRow) => row.days.length > 0 && !!row.start && !!row.end && row.start !== row.end;
+// Equal times are 24 hours from the start, so 00:00 to 00:00 is the whole day
+const playValid = (row: PlayRow) => row.days.length > 0 && !!row.start && !!row.end;
 const busyValid = (row: BusyRow) => !!row.first && !!row.last && row.last >= row.first;
 
-const blockPreview = (row: BlockRow) => (blockValid(row) ? blockLine(asBlock(row)) : "Pick the days and the hours.");
+const playPreview = (row: PlayRow) => (playValid(row) ? playLine(row) : "Pick the days and the hours.");
 const busyPreview = (row: BusyRow) => (busyValid(row) ? busyLine(asBusy(row)) : "Pick the first and last day.");
 
-/** When a player cannot play: repeating weekly hours and runs of busy days.
+// The week as the backend stores it: every closed row, the row being saved, and any other open row as it was before it opened
+const committed = (rows: PlayRow[], saving: PlayRow | null, dropping: string | null) =>
+  rows.flatMap((row) => (row.key === dropping ? [] : row.key === saving?.key ? [saving] : !row.editing ? [row] : row.was ? [row.was] : []));
+
+/** When a player can play: weekly play times, stored as the hours outside them, and runs of days away.
  *  Each saved row reads as one line until the player opens it to edit. */
 export function BlockedTimesEditor({
   zone = null,
@@ -41,26 +45,25 @@ export function BlockedTimesEditor({
 }: {
   zone?: string | null; // the profile zone the backend resolves blocks against
   onZone?: (zone: string) => void;
-  onSaved?: () => void; // a block reached the backend, so what reads the blocks reads again
+  onSaved?: () => void; // a write reached the backend, so what reads the blocks reads again
 }) {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [blocks, setBlocks] = useState<BlockRow[]>([]);
+  const [plays, setPlays] = useState<PlayRow[]>([]);
   const [busy, setBusy] = useState<BusyRow[]>([]);
+  // Stored blocks that leave no hour open read as no play time, which is not the same as none entered
+  const [allBlocked, setAllBlocked] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null); // the row a save or delete is out for
   const [wroteZone, setWroteZone] = useState<string | null>(null); // the zone this editor wrote, before the page reads the player again
-
-  // Every row that reads as a block, saved or not, so the preview follows what is on screen
-  const week = weekFree(blocks.filter(blockValid).map(asBlock));
 
   const patch = <R extends Row>(setRows: SetRows<R>, rowKey: string, part: Partial<R>) =>
     setRows((rows) => rows.map((row) => (row.key === rowKey ? { ...row, ...part } : row)));
   const remove = <R extends Row>(setRows: SetRows<R>, rowKey: string) => setRows((rows) => rows.filter((row) => row.key !== rowKey));
 
-  // A row opened for edit remembers what it looked like, so Cancel puts it back
+  // A row opened for edit remembers what it looked like, so Cancel puts it back; a row never saved goes
   const edit = <R extends Row>(setRows: SetRows<R>, row: R) => patch(setRows, row.key, { was: { ...row }, editing: true } as unknown as Partial<R>);
   const cancel = <R extends Row & { was?: R }>(setRows: SetRows<R>, row: R) => {
-    if (!row.id) return remove(setRows, row.key);
+    if (!row.was) return remove(setRows, row.key);
     patch(setRows, row.key, { ...row.was, editing: false } as Partial<R>);
   };
 
@@ -70,10 +73,12 @@ export function BlockedTimesEditor({
       try {
         const data = await fetchWrapper.get(`${backendUrl}/player-blocks`);
         if (!alive) return;
-        setBlocks((data.repeating || []).map((row: unknown) => mark(blockRow(row), asBlock)));
+        const rows = playRows(data.repeating || []);
+        setPlays(rows.map(playRow));
+        setAllBlocked(!!data.repeating?.length && !rows.length);
         setBusy((data.busy || []).map((row: unknown) => mark(busyRow(row), asBusy)));
       } catch {
-        if (alive) setErrorMessage("Could not load your blocked times.");
+        if (alive) setErrorMessage("Could not load your play times.");
       } finally {
         if (alive) setIsLoading(false);
       }
@@ -92,43 +97,61 @@ export function BlockedTimesEditor({
     onZone?.(wrote);
   };
 
+  // The whole week in one write; the rows stay as the player entered them
+  const writeWeek = async (week: PlayRow[], rowKey: string, after: (rows: PlayRow[]) => PlayRow[]) => {
+    setBusyKey(rowKey);
+    setErrorMessage(null);
+    try {
+      if (week.length) await ensureZone();
+      await fetchWrapper.put(`${backendUrl}/player-blocks/repeating`, blocksOf(week));
+      setPlays(after);
+      setAllBlocked(false);
+      onSaved?.();
+    } catch (error) {
+      setErrorMessage((error as Error).message || "Could not save your play times.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const savePlay = (row: PlayRow) =>
+    writeWeek(committed(plays, row, null), row.key, (rows) => rows.map((one) => (one.key === row.key ? { ...row, editing: false } : one)));
+  const dropPlay = (row: PlayRow) => writeWeek(committed(plays, null, row.key), row.key, (rows) => rows.filter((one) => one.key !== row.key));
+
   // One write, then the row carries what the backend stored and closes
-  const write = async <R extends Row>(setRows: SetRows<R>, row: R, url: string, fields: (saved: unknown) => Partial<R>, shape: Shape<R>) => {
+  const saveBusy = async (row: BusyRow) => {
     setBusyKey(row.key);
     setErrorMessage(null);
-    const body = shape(row);
+    const url = `${backendUrl}/player-blocks/busy`;
     try {
       await ensureZone();
-      const saved = row.id ? await fetchWrapper.put(`${url}/${row.id}`, body) : await fetchWrapper.post(url, body);
-      patch(setRows, row.key, mark({ ...row, ...fields(saved), editing: false }, shape));
+      const saved = row.id ? await fetchWrapper.put(`${url}/${row.id}`, asBusy(row)) : await fetchWrapper.post(url, asBusy(row));
+      patch(setBusy, row.key, mark({ ...row, ...busyFields(saved), editing: false }, asBusy));
       onSaved?.();
     } catch (error) {
-      setErrorMessage((error as Error).message || "Could not save the block.");
+      setErrorMessage((error as Error).message || "Could not save the days away.");
     } finally {
       setBusyKey(null);
     }
   };
 
-  const saveBlock = (row: BlockRow) => write(setBlocks, row, `${backendUrl}/player-blocks/repeating`, blockFields, asBlock);
-  const saveBusy = (row: BusyRow) => write(setBusy, row, `${backendUrl}/player-blocks/busy`, busyFields, asBusy);
-
   // A row never written has nothing to delete on the backend
-  const drop = async <R extends Row>(setRows: SetRows<R>, row: R, path: string) => {
-    if (!row.id) return remove(setRows, row.key);
+  const dropBusy = async (row: BusyRow) => {
+    if (!row.id) return remove(setBusy, row.key);
     setBusyKey(row.key);
     setErrorMessage(null);
     try {
-      await fetchWrapper.delete(`${backendUrl}/player-blocks/${path}/${row.id}`);
-      remove(setRows, row.key);
+      await fetchWrapper.delete(`${backendUrl}/player-blocks/busy/${row.id}`);
+      remove(setBusy, row.key);
       onSaved?.();
     } catch (error) {
-      setErrorMessage((error as Error).message || "Could not delete the block.");
+      setErrorMessage((error as Error).message || "Could not delete the days away.");
     } finally {
       setBusyKey(null);
     }
   };
 
-  const addBlock = () => setBlocks((rows) => [...rows, { ...blockRow(null), editing: true }]);
+  const addPlay = () => setPlays((rows) => [...rows, { ...playRow({ days: [], start: "", end: "" }), editing: true }]);
   const addBusy = () => setBusy((rows) => [...rows, { ...busyRow(null), editing: true }]);
 
   // Phone: every chip and button meets the 48 px minimum
@@ -150,10 +173,10 @@ export function BlockedTimesEditor({
     </div>
   );
 
-  // The label wraps above its line on a phone, and the week lines below share this label column
-  const line = <R extends Row>(row: R, fallback: string, text: string, onEdit: () => void, onDelete: () => void) => (
+  // The label wraps above its line on a phone
+  const line = <R extends Row>(row: R, label: string, text: string, onEdit: () => void, onDelete: () => void) => (
     <div key={row.key} className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-border py-2 text-sm last:border-b-0 min-[601px]:grid-cols-[minmax(5rem,8rem)_1fr_auto]">
-      <span className="text-muted-foreground max-[600px]:col-span-full">{row.label || fallback}</span>
+      <span className="text-muted-foreground max-[600px]:col-span-full">{label}</span>
       <span>{text}</span>
       <span className="flex gap-1">
         <Button variant="ghost" size="icon-sm" aria-label="Edit" onClick={onEdit}>
@@ -166,19 +189,13 @@ export function BlockedTimesEditor({
     </div>
   );
 
-  const labelField = <R extends Row>(setRows: SetRows<R>, row: R, className: string) => (
-    <Field label="Label (optional)" htmlFor={`${row.key}-label`} className={className}>
-      <Input id={`${row.key}-label`} value={row.label} maxLength={40} onChange={(event) => patch(setRows, row.key, { label: event.target.value } as Partial<R>)} />
-    </Field>
-  );
-
   return (
     <div>
       <StatusAlert modelValue={errorMessage} onClose={() => setErrorMessage(null)} />
       {isLoading ? <Progress value={null} className="mb-4" /> : null}
 
       <div>
-        {blocks.map((row) =>
+        {plays.map((row) =>
           row.editing
             ? editor(
                 row,
@@ -189,7 +206,7 @@ export function BlockedTimesEditor({
                     className="mb-3 w-full flex-wrap"
                     aria-label="Days"
                     value={row.days.map(String)}
-                    onValueChange={(days) => patch(setBlocks, row.key, { days: days.map(Number).sort((a, b) => a - b) })}
+                    onValueChange={(days) => patch(setPlays, row.key, { days: days.map(Number).sort((a, b) => a - b) })}
                   >
                     {DAY_NAMES.map((name: string, day: number) => (
                       <ToggleGroupItem
@@ -203,18 +220,17 @@ export function BlockedTimesEditor({
                       </ToggleGroupItem>
                     ))}
                   </ToggleGroup>
-                  <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    <SimpleTimePicker modelValue={row.start} label="From" onUpdateModelValue={(start) => patch(setBlocks, row.key, { start })} />
-                    <SimpleTimePicker modelValue={row.end} label="To" onUpdateModelValue={(end) => patch(setBlocks, row.key, { end })} />
-                    {labelField(setBlocks, row, "col-span-2")}
+                  <div className="grid grid-cols-2 gap-2 md:max-w-96">
+                    <SimpleTimePicker modelValue={row.start} label="From" onUpdateModelValue={(start) => patch(setPlays, row.key, { start })} />
+                    <SimpleTimePicker modelValue={row.end} label="To" onUpdateModelValue={(end) => patch(setPlays, row.key, { end })} />
                   </div>
                 </>,
-                blockPreview(row),
-                blockValid(row),
-                () => cancel(setBlocks, row),
-                () => saveBlock(row),
+                playPreview(row),
+                playValid(row),
+                () => cancel(setPlays, row),
+                () => savePlay(row),
               )
-            : line(row, "Weekly", blockLine(asBlock(row)), () => edit(setBlocks, row), () => drop(setBlocks, row, "repeating")),
+            : line(row, "Play time", playLine(row), () => edit(setPlays, row), () => dropPlay(row)),
         )}
 
         {busy.map((row) =>
@@ -224,42 +240,34 @@ export function BlockedTimesEditor({
                 <div className="grid gap-2 md:grid-cols-3">
                   <SimpleDatePicker modelValue={row.first} label="First day" onUpdateModelValue={(first) => patch(setBusy, row.key, { first })} />
                   <SimpleDatePicker modelValue={row.last} label="Last day" onUpdateModelValue={(last) => patch(setBusy, row.key, { last })} />
-                  {labelField(setBusy, row, "")}
+                  <Field label="Label (optional)" htmlFor={`${row.key}-label`}>
+                    <Input id={`${row.key}-label`} value={row.label} maxLength={40} onChange={(event) => patch(setBusy, row.key, { label: event.target.value })} />
+                  </Field>
                 </div>,
                 busyPreview(row),
                 busyValid(row),
                 () => cancel(setBusy, row),
                 () => saveBusy(row),
               )
-            : line(row, "Dates", busyLine(asBusy(row)), () => edit(setBusy, row), () => drop(setBusy, row, "busy")),
+            : line(row, row.label || "Days away", busyLine(asBusy(row)), () => edit(setBusy, row), () => dropBusy(row)),
         )}
-        {!isLoading && !errorMessage && !blocks.length && !busy.length ? (
-          <p className="text-sm text-muted-foreground">You have not blocked any time. Every hour is open.</p>
+        {!isLoading && !errorMessage && !plays.length ? (
+          <p className="text-sm text-muted-foreground">
+            {allBlocked ? "Your saved times leave no hour open. Add the times you can play." : "You have not entered play times. Until you do, every hour counts as open."}
+          </p>
         ) : null}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant="outline" className={`${rowBtn} border-primary text-primary-text`} onClick={addBlock}>
+        <Button variant="outline" className={`${rowBtn} border-primary text-primary-text`} onClick={addPlay}>
           <Icon name="mdi-plus" />
-          Weekly
+          Play time
         </Button>
         <Button variant="outline" className={`${rowBtn} border-primary text-primary-text`} onClick={addBusy}>
           <Icon name="mdi-plus" />
-          Dates
+          Days away
         </Button>
       </div>
-
-      {!isLoading && !errorMessage ? (
-        <div className="mt-6 border-t border-border pt-4">
-          <h3 className="mb-2">What a round leaves open</h3>
-          {week.map((day: { day: number; name: string; line: string }) => (
-            <div key={day.day} className="grid grid-cols-[3rem_1fr] gap-3 py-1 text-sm min-[601px]:grid-cols-[minmax(5rem,8rem)_1fr]">
-              <span className="text-muted-foreground">{day.name}</span>
-              <span>{day.line}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

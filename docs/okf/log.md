@@ -1,5 +1,10 @@
 # Bundle history
 
+## 2026-11-07
+
+* **Update**: the blocked-times dialog asks when a player can play: weekly play times and days away, saved as the blocks outside them in one `PUT /player-blocks/repeating`. It and the schedule dialog say the hours are a guide, and with no hour in common the schedule dialog tells the players to agree on a time outside them. [Member self-service](pages/member.md), [fixtures and series](pages/fixtures-and-series.md) and [shared components](concepts/shared-components.md) state it.
+* **Update**: a round's answer on Home and on the owner's round cards is one dropdown, `RoundAnswer`, that shows only the state the round holds, in place of two buttons. [Member self-service](pages/member.md) and [players and stats](pages/players-and-stats.md) state it.
+
 ## 2026-11-01
 
 * **Update**: on a [cup's page](pages/leagues-and-events.md) a player keeps Withdraw, or Leave the waitlist, beside Check in and the Checked in chip (`leaveWord`), and a cup not drawn yet lists and counts nobody who left. The button to a cup's run page reads "Manage cup", on the page and on [Home](pages/member.md).

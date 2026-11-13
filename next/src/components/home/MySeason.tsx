@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/Icon";
 import { toneClass } from "@/components/ui/tone";
 import { PlayerName } from "@/components/PlayerName";
+import { RoundAnswer } from "@/components/RoundAnswer";
 import { SeriesActionBar } from "@/components/SeriesActionBar";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, ROW, SkeletonRows } from "@/components/home/HomePanel";
@@ -104,37 +105,12 @@ function SeriesRow({
   );
 }
 
-/** The two answers a round takes, of equal standing; the one held is filled, and pressing it again
- *  clears it. Inert while the answers are read, so a tap never writes over an answer not yet seen. */
-function Availability({ card, saving, onAnswer }: { card: Row; saving: boolean; onAnswer: (want: boolean) => void }) {
-  const busy = card.pending || saving;
+/** The round's answer: one dropdown that shows only the state it holds. */
+function Availability({ card, saving, onAnswer }: { card: Row; saving: boolean; onAnswer: (available: boolean | null) => void }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <span className="text-sm text-muted-foreground">Can you play?</span>
-      <Button
-        size="sm"
-        variant={card.answer === true ? "default" : "outline"}
-        className={card.answer === true ? "bg-success text-on-success" : "text-success"}
-        aria-pressed={card.answer === true}
-        aria-busy={busy}
-        disabled={busy}
-        onClick={() => onAnswer(true)}
-      >
-        {saving ? <Icon name="mdi-loading mdi-spin" /> : <Icon name="mdi-check" />}
-        Available
-      </Button>
-      <Button
-        size="sm"
-        variant={card.answer === false ? "default" : "outline"}
-        className={card.answer === false ? "bg-error text-on-error" : "text-error"}
-        aria-pressed={card.answer === false}
-        aria-busy={busy}
-        disabled={busy}
-        onClick={() => onAnswer(false)}
-      >
-        <Icon name="mdi-close" />
-        Out
-      </Button>
+      <RoundAnswer card={card} saving={saving} onAnswer={onAnswer} />
     </div>
   );
 }
@@ -175,7 +151,7 @@ function TeamMatch({ fixture, teamId }: { fixture: Row; teamId: number | null })
 /** The current season on Home, the player's control panel for it: when each round runs, and either
  *  his series in it (the opponent, the result once it stands, and every step it offers, a step taken
  *  as its correction) or, with none, his answer for it while it takes one. Under the rounds sit his
- *  blocked times and, with early check-in, sitting out the rest. A captain reads his team's match on
+ *  play times and, with early check-in, sitting out the rest. A captain reads his team's match on
  *  every round, with the way into it, and the season. */
 export function MySeason({
   season,
@@ -205,7 +181,7 @@ export function MySeason({
   fixtures: Row[]; // the captain_matches of the current season: every fixture of the team he captains
   order: number;
   undo: { count: number } | null; // the rounds the last "sit out all" turned out, while it can be taken back
-  onAnswer: (playday: number, want: boolean) => void;
+  onAnswer: (playday: number, available: boolean | null) => void;
   onSitOut: (cards: Row[]) => Promise<void>;
   onUndo: () => void;
   onSchedule: (series: Row) => void;
@@ -248,19 +224,19 @@ export function MySeason({
         </div>
         {when ? <div className="text-sm font-normal text-muted-foreground">{when}</div> : null}
 
-        {/* the answer: two buttons while the round takes one, else the state it holds; a round that
-            holds his series shows the series instead. Out on his blocked times holds Out, and
+        {/* the answer: the dropdown while the round takes one, else the state it holds; a round that
+            holds his series shows the series instead. Out on his play times reads as Out, and
             Available answers the round all the same, because a stored answer wins over the blocks. */}
         {asks && !card.over && state !== "not_in" && !list.length ? (
           <>
             {card.takes ? (
-              <Availability card={card} saving={savingRound === card.playday} onAnswer={(want) => onAnswer(card.playday, want)} />
+              <Availability card={card} saving={savingRound === card.playday} onAnswer={(available) => onAnswer(card.playday, available)} />
             ) : (
               <div className="mt-2 text-sm font-normal text-muted-foreground">{roundStateChip(card, asks)}</div>
             )}
             {card.blocked && !card.pending ? (
               <button type="button" className="mt-1 cursor-pointer text-left text-sm font-normal text-primary-text underline" onClick={openBlockedTimes}>
-                Your blocked times cover this round
+                None of your play times fall in this round
               </button>
             ) : null}
           </>
@@ -361,10 +337,10 @@ export function MySeason({
           {!cards.length && !fixtures.length && state === "playing" ? <p className="text-sm">The rounds of {season.name} are not set yet.</p> : null}
           {asks ? (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              {/* the hours he cannot play, once for the whole season; they answer every round they cover */}
+              {/* the hours he can play, once for the whole season; a round they leave no hour in reads as out */}
               <Button variant="outline" size="sm" className="text-primary-text" onClick={openBlockedTimes}>
-                <Icon name="mdi-calendar-remove" />
-                Blocked times
+                <Icon name="mdi-calendar-clock" />
+                Play times
               </Button>
               {/* the write covers rounds whose own window is still shut, so only early check-in offers it */}
               {season.early_checkin ? <SitOutRestDialog className="" label={season.name} cards={cards} onConfirm={() => onSitOut(cards)} /> : null}

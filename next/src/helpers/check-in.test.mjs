@@ -8,7 +8,7 @@ const answer = (user_id, playday, available, set_by_user_id = user_id, set_by_na
 test('the four states read the way the design guide names them', () => {
   assert.equal(checkInStatus(answer(1, 3, true)).title, 'Checked in');
   assert.equal(checkInStatus(answer(1, 3, false)).title, 'Out');
-  assert.equal(checkInStatus({ ...answer(1, 3, false), blocked_out: true, set_by_user_id: null }).title, 'Out (blocked times)');
+  assert.equal(checkInStatus({ ...answer(1, 3, false), blocked_out: true, set_by_user_id: null }).title, 'Out (play times)');
   assert.equal(checkInStatus(undefined).title, 'No answer');
 });
 

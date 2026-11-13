@@ -116,10 +116,20 @@ export const roundCards = (
   });
 };
 
-/** The answer a round takes when the player presses one of its two buttons: the state he pressed,
- *  or no answer when he pressed the state it already holds.
- *  @param {boolean|null} current @param {boolean} want */
-export const nextAnswer = (current, want) => (current === want ? null : want);
+/** The answers a round's dropdown offers, each with the value it stores. */
+export const ANSWER_ITEMS = [
+  { value: 'in', label: 'Available', icon: 'mdi-check', tone: 'success', available: true },
+  { value: 'out', label: 'Out', icon: 'mdi-close', tone: 'error', available: false },
+  { value: 'none', label: 'No answer', icon: 'mdi-clock-outline', tone: null, available: null },
+];
+
+/** The one state a round's dropdown shows. An out derived from the play times is no stored answer,
+ *  though its row reads unavailable, so its value stays none and picking Available or Out stores one.
+ *  @param {{ answer?: boolean|null, blocked?: boolean }} card */
+export const answerState = (card) =>
+  card?.blocked
+    ? { value: 'none', label: 'Out (play times)', icon: 'mdi-calendar-clock', tone: 'error', available: null }
+    : ANSWER_ITEMS.find((item) => item.available === card?.answer) ?? ANSWER_ITEMS[2];
 
 /** The way back from "sit out all remaining rounds": each round the bulk write turned out, with
  *  the answer it held before, and how many of them the ask named. A derived out on blocked times

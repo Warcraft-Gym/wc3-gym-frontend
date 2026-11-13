@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime, Settings } from 'luxon';
-import { checkinLine, currentRound, roundCards, roundEnd, roundEndLine, roundLabel, roundOver, roundStateChip, sitOutUndo, waitingLines, nextAnswer } from './rounds.mjs';
+import { checkinLine, currentRound, roundCards, roundEnd, roundEndLine, roundLabel, roundOver, roundStateChip, sitOutUndo, waitingLines, answerState } from './rounds.mjs';
 
 // The locale names the zone: "GMT+2" for Berlin and "EDT" for New York in en-US, where en-GB reads "CEST" and "GMT-4"
 Settings.defaultLocale = 'en-US';
@@ -213,7 +213,7 @@ test('a derived answer reads as out through the blocked times', () => {
   );
   assert.equal(card.blocked, true);
   assert.equal(card.setBy, null);
-  assert.equal(roundStateChip(card), 'Out (blocked times)');
+  assert.equal(roundStateChip(card), 'Out (play times)');
   // a stored answer is not derived, and names who set it
   const [stored] = roundCards(
     { rounds: WINDOW_ROUNDS, answers: [{ playday: 1, available: false, set_by_user_id: 9, set_by_name: 'Peterian' }] },
@@ -285,11 +285,13 @@ test('a round ends at midnight in the event zone', () => {
   assert.equal(roundOver(round, midnight, 'America/Los_Angeles'), false);
 });
 
-test('pressing a round button sets that answer, and pressing the answer it holds clears it', () => {
-  assert.equal(nextAnswer(null, true), true);
-  assert.equal(nextAnswer(false, true), true);
-  assert.equal(nextAnswer(true, true), null);
-  assert.equal(nextAnswer(false, false), null);
+test('the round dropdown shows only the state the round holds', () => {
+  assert.equal(answerState({ answer: true }).label, 'Available');
+  assert.equal(answerState({ answer: false }).label, 'Out');
+  assert.equal(answerState({ answer: null }).label, 'No answer');
+  // an out derived from the play times reads unavailable but stores nothing, so the dropdown sits on none
+  assert.deepEqual([answerState({ answer: false, blocked: true }).label, answerState({ answer: false, blocked: true }).value], ['Out (play times)', 'none']);
+  assert.equal(answerState({ answer: false }).available, false);
 });
 
 test('the way back from sitting out restores each round it turned out, and counts the rounds the ask named', () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { asBlock, asBusy, bitsOf, blockFields, blockLine, busyFields, busyLine, commonHours, dayLabel, daysOf, dirty, mark, weekFree, zoneBody } from './blocks.mjs';
+import { asBusy, bitsOf, blocksOf, busyFields, busyLine, commonHours, dayLabel, daysOf, dirty, mark, playLine, playRows, weekFree, zoneBody } from './blocks.mjs';
 
 test('weekday bits read as ISO days, Monday first', () => {
   assert.deepEqual(daysOf(1), [1]);
@@ -20,9 +20,47 @@ test('a run of three days or more reads as a range', () => {
   assert.equal(dayLabel(1), 'Mon');
 });
 
-test('a block past midnight says so', () => {
-  assert.equal(blockLine({ weekdays: 31, start_local: '09:00:00', end_local: '17:00:00' }), 'Mon–Fri 09:00–17:00');
-  assert.equal(blockLine({ weekdays: 96, start_local: '22:00:00', end_local: '02:00:00' }), 'Sat, Sun 22:00–02:00 (next day)');
+test('a play time past midnight says so, and midnight reads 24:00', () => {
+  assert.equal(playLine({ days: [1, 2, 3, 4, 5], start: '19:00', end: '23:00' }), 'Mon–Fri 19:00–23:00');
+  assert.equal(playLine({ days: [6, 7], start: '22:00', end: '02:00' }), 'Sat, Sun 22:00–02:00 (next day)');
+  assert.equal(playLine({ days: [5], start: '20:00', end: '00:00' }), 'Fri 20:00–24:00');
+  assert.equal(playLine({ days: [7], start: '00:00', end: '00:00' }), 'Sun all day');
+});
+
+const weekOf = (blocks) => weekFree(blocks).map((day) => day.line);
+
+test('stored blocks read back as the play times they leave open', () => {
+  const blocks = [
+    { weekdays: 31, start_local: '09:00:00', end_local: '17:00:00' },   // Mon–Fri work
+    { weekdays: 127, start_local: '23:00:00', end_local: '07:00:00' },  // asleep, past midnight
+  ];
+  assert.deepEqual(playRows(blocks), [
+    { days: [1, 2, 3, 4, 5], start: '07:00', end: '09:00' },
+    { days: [1, 2, 3, 4, 5], start: '17:00', end: '23:00' },
+    { days: [6, 7], start: '07:00', end: '23:00' },
+  ]);
+  assert.deepEqual(weekOf(blocksOf(playRows(blocks))), weekOf(blocks));
+});
+
+test('a play time past midnight comes back as one row, Sunday into Monday too', () => {
+  const rows = [
+    { days: [5], start: '20:00', end: '02:00' },
+    { days: [7], start: '21:00', end: '01:00' },
+  ];
+  const blocks = blocksOf(rows);
+  assert.equal(weekFree(blocks)[5].line, '00:00–02:00');  // Friday's evening runs into Saturday
+  assert.equal(weekFree(blocks)[0].line, '00:00–01:00');  // Sunday's into Monday
+  assert.deepEqual(playRows(blocks), rows);
+});
+
+test('a whole day open or blocked, and no play time at all', () => {
+  const allDay = [{ days: [6], start: '00:00', end: '00:00' }];
+  assert.deepEqual(weekOf(blocksOf(allDay)), ['Nothing open', 'Nothing open', 'Nothing open', 'Nothing open', 'Nothing open', 'All day', 'Nothing open']);
+  assert.deepEqual(playRows(blocksOf(allDay)), allDay);
+  // a block cannot end where it starts, so a blocked day is two halves
+  assert.ok(blocksOf(allDay).every((block) => block.start_local !== block.end_local));
+  assert.deepEqual(blocksOf([]), []);
+  assert.deepEqual(playRows([]), []);
 });
 
 test('busy days read as their window', () => {
@@ -52,12 +90,8 @@ test('a fully blocked day and a free day each get their own line', () => {
 });
 
 test('a row saved round-trip stops asking to be saved', () => {
-  const row = mark({ ...blockFields(null), days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', label: 'Work' }, asBlock);
-  assert.equal(dirty(row, asBlock), true);  // no id yet, so the backend holds nothing
-  Object.assign(row, blockFields({ id: 7, label: 'Work', weekdays: 31, start_local: '09:00:00', end_local: '17:00:00' }));
-  mark(row, asBlock);
-  assert.equal(dirty(row, asBlock), false);
-  assert.deepEqual(asBlock(row), { label: 'Work', weekdays: 31, start_local: '09:00', end_local: '17:00' });
+  const fresh = mark(busyFields(null), asBusy);
+  assert.equal(dirty(fresh, asBusy), true);  // no id yet, so the backend holds nothing
 
   const away = mark(busyFields({ id: 3, label: null, first_day: '2026-09-13', last_day: '2026-09-19' }), asBusy);
   assert.equal(dirty(away, asBusy), false);

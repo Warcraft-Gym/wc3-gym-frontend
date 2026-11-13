@@ -133,8 +133,8 @@ export function PlayerHeader({
           <div className="flex flex-wrap gap-2">
             {owner ? (
               <Button variant="outline" size="sm" className="text-primary-text" onClick={openBlockedTimes}>
-                <Icon name="mdi-calendar-remove" />
-                Blocked times
+                <Icon name="mdi-calendar-clock" />
+                Play times
               </Button>
             ) : null}
             {editable ? (

@@ -19,7 +19,7 @@ export function MatchRoundNav({
   match,
   seasonHref,
   matchesByRound,
-  isAdmin,
+  canSync,
   isLoading,
   onSyncW3C,
   onOpenMatch,
@@ -27,7 +27,7 @@ export function MatchRoundNav({
   match: Row;
   seasonHref: string;
   matchesByRound: RoundMatches[];
-  isAdmin: boolean;
+  canSync: boolean; // an admin, or a captain of either team
   isLoading: boolean;
   onSyncW3C: () => void;
   onOpenMatch: (matchId: number) => void;
@@ -88,7 +88,7 @@ export function MatchRoundNav({
           ))}
         </div>
 
-        {isAdmin ? (
+        {canSync ? (
           <TapTooltip content="MMR and ladder matches">
             <Button onClick={onSyncW3C} disabled={isLoading}>
               <W3CIcon size={18} />

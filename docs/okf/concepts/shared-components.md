@@ -1,10 +1,10 @@
 ---
 type: Domain Concept
 title: Shared components
-description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the blocked-times dialog lives, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
+description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the blocked-times dialog lives, how a page sends a player to Battle.net and back, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
 resource: ../../../DESIGN.md
 tags: [components, design]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-25T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - id: design
     resource: ../../../DESIGN.md
@@ -45,6 +45,9 @@ sources:
   - id: blocked-times-dialog
     resource: ../../../next/src/components/BlockedTimesDialog.tsx
     title: BlockedTimesDialog
+  - id: bnet-verify
+    resource: ../../../next/src/components/BnetVerify.tsx
+    title: The Battle.net verify button, the gate and the return
   - id: pick-grid
     resource: ../../../next/src/components/admin/PickGrid.tsx
     title: PickGrid
@@ -93,6 +96,10 @@ One bar carries the steps of a series. A step not taken yet reads "Schedule", "V
 # BlockedTimesDialog
 
 The hours a player cannot play are set in one dialog, which the app shell holds once for every page. Home's My Season, the owner's player page and the account menu open it through `openBlockedTimes()` in `next/src/stores/blocked-times.ts`, and it closes back onto the page it opened over, so no page of its own needs a way back. It holds the timezone field and `BlockedTimesEditor`, which reads the blocks only while the dialog is open. A save moves a count in the same store when the dialog closes, and Home and the player page read their rounds again, so a derived "Out (blocked times)" follows the new blocks. On a phone the dialog fills the screen.
+
+# BnetVerify
+
+A player verifies a battle tag with Battle.net from the page that asks for it, and comes back to that page. `BnetVerifyButton` reads "Verify with Battle.net" and leaves for Blizzard through `GET /users/me/bnet/start?back=<this page>` (`bnetBack` in `next/src/helpers/tags.mjs` drops the answer of an earlier return). `useBnetReturn` reads what Blizzard brought back once and cleans the address: for a member with a player row it finishes the link with `POST /users/me/bnet/finish` and reads `/me` again; for a login with none it keeps the token and the tag for the signup form. A page holds one `useBnetReturn`, so a link finishes once. `BnetNeeded` stands in place of a player's own cup entry while `needsBnet(me)` holds, a profile whose main tag Battle.net has not verified: "Verify your battle tag with Battle.net before you sign up. You come back here afterwards." `BnetReturnNote` says "Verified TAG. You can sign up now.", or why not, on a page that signs players up.
 
 # Loading
 

@@ -67,8 +67,8 @@ function PromptRow({ prompt, busy, onAnswer }: { prompt: LinkPrompt; busy: boole
 }
 
 /** The owner's own battle tags on their player page: prompts about earlier players first, then
- *  each tag with its Battle.net mark, "Make main", the W3C link and, on an unverified spare,
- *  remove. Every write answers their row, and the page reads the profile again, because the
+ *  each tag with its Battle.net mark, "Make main" on a verified spare (the main tag changes only
+ *  through Battle.net), the W3C link and, on an unverified spare, remove. Every write answers their row, and the page reads the profile again, because the
  *  header, the address and the MMR follow the main tag. "Verify with Battle.net" leaves for
  *  Blizzard, which sends the browser back with ?bnet=<token> or ?bnet=error. */
 export function MyAccounts({ player, onChanged }: { player: { tags?: PlayerTag[] | null }; onChanged: () => Promise<void> }) {
@@ -111,6 +111,7 @@ export function MyAccounts({ player, onChanged }: { player: { tags?: PlayerTag[]
     }
     const query = new URLSearchParams(searchParams);
     query.delete("bnet");
+    query.delete("bnet_tag");
     query.delete("reason");
     router.replace(window.location.pathname + (query.size ? `?${query}` : ""));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +206,7 @@ export function MyAccounts({ player, onChanged }: { player: { tags?: PlayerTag[]
               {busy === `tag-${row.id}` ? <Icon name="mdi-loading mdi-spin" size={16} /> : null}
             </span>
             <span className="flex items-center gap-1">
-              {row.active ? null : (
+              {row.active || !row.verified ? null : (
                 <Button variant="ghost" size="sm" aria-label={`Make ${row.tag} main`} disabled={busy !== null} onClick={() => write(`tag-${row.id}`, () => playerStore.makeMyTagActive(row.id))}>
                   Make main
                 </Button>

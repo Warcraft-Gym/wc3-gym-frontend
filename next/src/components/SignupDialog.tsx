@@ -21,6 +21,8 @@ import { raceWrapper } from "@/helpers/races.js";
 import { battleTagError, isTagError } from "@/helpers/signup.mjs";
 import { useAuthStore, useEventStore } from "@/stores";
 import { askAboutAnnouncements } from "@/components/AnnouncementPrompt";
+import { BnetNeeded } from "@/components/BnetVerify";
+import { needsBnet } from "@/helpers/tags.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -54,6 +56,8 @@ export function SignupDialog({
 
   // An event open to anyone takes a battle tag from a caller whose account names no player
   const needsTag = event.signup_policy === "anyone" && !auth.me?.user;
+  // A cup takes a player's own entry only with a main tag Battle.net verified
+  const unverified = event.kind === "cup" && needsBnet(auth.me);
   // A signup-only event is a list of what people want to work on, so it asks for the note
   const takesNote = event.kind === "signup";
   // The event kind picks the end state: a KOTH night says where the entrant stands tonight
@@ -134,7 +138,9 @@ export function SignupDialog({
         <StatusAlert modelValue={error} onClose={() => setError(null)} className="mx-4 mt-3" />
 
         <div className="flex flex-col gap-3 p-4">
-          {!entrant ? (
+          {!entrant && unverified ? (
+            <BnetNeeded />
+          ) : !entrant ? (
             <>
               {another ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -212,10 +218,12 @@ export function SignupDialog({
               Cancel
             </Button>
           ) : null}
-          <Button disabled={saving || (!entrant && !ready)} onClick={() => (entrant ? onOpenChange(false) : submit())}>
-            {saving ? <Icon name="mdi-loading mdi-spin" /> : null}
-            {entrant ? "Done" : another ? "Enter" : "Sign up"}
-          </Button>
+          {entrant || !unverified ? (
+            <Button disabled={saving || (!entrant && !ready)} onClick={() => (entrant ? onOpenChange(false) : submit())}>
+              {saving ? <Icon name="mdi-loading mdi-spin" /> : null}
+              {entrant ? "Done" : another ? "Enter" : "Sign up"}
+            </Button>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

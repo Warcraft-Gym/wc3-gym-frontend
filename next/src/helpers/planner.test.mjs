@@ -128,6 +128,17 @@ test('the list holds the pairs inside the range, or every opponent of a focus', 
   assert.deepEqual(focused.map((row) => [row.key, row.outside]), [['1-4', true], ['2-4', true]]);
 });
 
+test('fewest games puts the matchups where both players have played least first', () => {
+  const rows = [
+    matchupRow(player(1, 10, 1500), player(3, 20, 1510, { played: 5 }), { range: 200 }),
+    matchupRow(player(2, 10, 1500, { played: 1 }), player(4, 20, 1520, { played: 1 }), { range: 200 }),
+    matchupRow(player(2, 10, 1500, { played: 1 }), player(3, 20, 1510, { played: 5 }), { range: 200 }),
+  ];
+  // 1 · 1 before 0 · 5, though 0 is the lowest single count; a tie on the busier player goes to the smaller total
+  assert.deepEqual(sortMatchups(rows, [{ key: 'games', dir: 1 }]).map((row) => row.key), ['2-4', '1-3', '2-3']);
+  assert.deepEqual(sortMatchups(rows, [{ key: 'games', dir: -1 }]).map((row) => row.key), ['2-3', '1-3', '2-4']);
+});
+
 test('nothing sorts by default, and a sort keeps the incoming order on ties', () => {
   const rows = [
     matchupRow(player(1, 10, 1500, { played: 2 }), player(3, 20, 1510), { range: 200 }),

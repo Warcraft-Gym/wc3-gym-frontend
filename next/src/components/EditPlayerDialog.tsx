@@ -77,8 +77,9 @@ export function EditPlayerDialog({
     const edited: Player = { ...selectedPlayer, twitch_url: twitchChannel.url, youtube_url: youtubeChannel.url };
     try {
       if (self) {
-        const { name, battleTag, race, country, timezone, twitch_url, youtube_url } = edited;
-        const { user } = await fetchWrapper.put(`${backendUrl}/user-info`, { name, battleTag, race, country, timezone, twitch_url, youtube_url });
+        // the name and the battle tag come from Battle.net, so the player's own form sends neither
+        const { race, country, timezone, twitch_url, youtube_url } = edited;
+        const { user } = await fetchWrapper.put(`${backendUrl}/user-info`, { race, country, timezone, twitch_url, youtube_url });
         // the cast dialog reads the channels off the session payload, which loads once per visit
         const me = authBox.get().me;
         if (me?.user) authBox.set({ ...authBox.get(), me: { ...me, user: { ...me.user, ...user } } });
@@ -109,10 +110,14 @@ export function EditPlayerDialog({
 
             <div className="grid gap-4 p-4 md:grid-cols-2">
               <Field label="Player Name" htmlFor="edit-player-name">
-                <Input id="edit-player-name" value={selectedPlayer.name ?? ""} onChange={(event) => edit("name", event.target.value)} />
+                <Input id="edit-player-name" value={selectedPlayer.name ?? ""} readOnly={self} disabled={self} onChange={(event) => edit("name", event.target.value)} />
               </Field>
-              <Field label="BattleTag" htmlFor="edit-player-battletag" hint="Checked against W3Champions">
-                <Input id="edit-player-battletag" value={selectedPlayer.battleTag ?? ""} onChange={(event) => edit("battleTag", event.target.value)} />
+              <Field
+                label="BattleTag"
+                htmlFor="edit-player-battletag"
+                hint={self ? "From Battle.net. Verify another account under My Accounts to change it." : "Checked against W3Champions"}
+              >
+                <Input id="edit-player-battletag" value={selectedPlayer.battleTag ?? ""} readOnly={self} disabled={self} onChange={(event) => edit("battleTag", event.target.value)} />
               </Field>
 
               <CountrySelect value={selectedPlayer.country ?? null} onChange={(value) => edit("country", value)} />

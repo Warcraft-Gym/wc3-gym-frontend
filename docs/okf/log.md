@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-05
+
+* **Update**: the KOTH run page's Add result dialog has a switch, "Friendly: not for the crown", that writes a played game which moves no crown and earns no place (`addKothResult` sends `friendly`). A friendly wears a muted handshake in the Results table, and the key names it. [KOTH](pages/koth.md) states it.
+
 ## 2026-11-01
 
 * **Update**: on a [cup's page](pages/leagues-and-events.md) a player keeps Withdraw, or Leave the waitlist, beside Check in and the Checked in chip (`leaveWord`), and a cup not drawn yet lists and counts nobody who left. The button to a cup's run page reads "Manage cup", on the page and on [Home](pages/member.md).

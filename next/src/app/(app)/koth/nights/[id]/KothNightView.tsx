@@ -240,13 +240,15 @@ export function KothNightView({ id }: { id: string }) {
   const [resultFor, setResultFor] = useState<Row | null>(null);
   const [resultSide, setResultSide] = useState<{ winner: number | null; loser: number | null }>({ winner: null, loser: null });
   const [resultPreview, setResultPreview] = useState<{ key: string; lines?: Row[]; error?: string } | null>(null);
+  const [resultFriendly, setResultFriendly] = useState(false); // played, but not for the crown
   const resultToken = useRef(0); // the newest preview asked for, so a slow answer never overwrites a later pick
-  const pairKey = (side: { winner: number | null; loser: number | null }) => `${side.winner}:${side.loser}`;
+  const pairKey = (side: { winner: number | null; loser: number | null }, friendly: boolean) => `${side.winner}:${side.loser}:${friendly}`;
 
   const openAddResult = (bracket: Row) => {
     resultToken.current++;
     setResultFor(bracket);
     setResultSide({ winner: null, loser: null });
+    setResultFriendly(false);
     setResultPreview(null);
   };
 
@@ -255,24 +257,25 @@ export function KothNightView({ id }: { id: string }) {
     setResultFor(null);
   };
 
-  // Each pick reads the preview of the pair it makes, as soon as both sides name two rows
-  const pickSide = async (which: "winner" | "loser", entrantId: number | null) => {
-    const side = { ...resultSide, [which]: entrantId };
+  // Each pick reads the preview of the result it makes, as soon as both sides name two rows
+  const readResult = async (side: { winner: number | null; loser: number | null }, friendly: boolean) => {
     setResultSide(side);
+    setResultFriendly(friendly);
     setResultPreview(null);
     const token = ++resultToken.current;
     if (!resultFor || side.winner == null || side.loser == null || side.winner === side.loser) return;
     try {
-      const answer = await store.addKothResult(nightId, side.winner, side.loser, true);
-      if (token === resultToken.current) setResultPreview({ key: pairKey(side), lines: fixChanges(board, answer, resultFor.division_id, -1) });
+      const answer = await store.addKothResult(nightId, side.winner, side.loser, true, friendly);
+      if (token === resultToken.current) setResultPreview({ key: pairKey(side, friendly), lines: fixChanges(board, answer, resultFor.division_id, -1) });
     } catch (e) {
-      if (token === resultToken.current) setResultPreview({ key: pairKey(side), error: (e as Error).message });
+      if (token === resultToken.current) setResultPreview({ key: pairKey(side, friendly), error: (e as Error).message });
     }
   };
+  const pickSide = (which: "winner" | "loser", entrantId: number | null) => readResult({ ...resultSide, [which]: entrantId }, resultFriendly);
 
   const resultRows: Row[] = resultSides(resultFor);
   const sideLabel = (row?: Row) => (!row ? "Pick a player" : row.several ? `${row.name} (${raceName(row.race)})` : row.name);
-  const resultReady = resultPreview?.key === pairKey(resultSide);
+  const resultReady = resultPreview?.key === pairKey(resultSide, resultFriendly);
   const resultLines: Row[] | null = resultReady ? (resultPreview?.lines ?? null) : null;
 
   // The lines of What changes; a removed series takes its replay with it
@@ -672,6 +675,10 @@ export function KothNightView({ id }: { id: string }) {
                   </Field>
                 ))}
               </div>
+              <Label className="mx-4 mb-4 flex w-fit items-center gap-2">
+                <Switch checked={resultFriendly} onCheckedChange={(friendly) => readResult(resultSide, friendly)} />
+                Friendly: not for the crown
+              </Label>
               {resultSide.winner != null && resultSide.loser != null ? (
                 resultSide.winner === resultSide.loser ? (
                   <p className="mx-4 mb-4 mt-0 text-sm text-error">Pick two different players.</p>
@@ -687,7 +694,8 @@ export function KothNightView({ id }: { id: string }) {
                   disabled={busy || !resultLines}
                   onClick={() => {
                     const side = resultSide;
-                    run(() => store.addKothResult(nightId, side.winner!, side.loser!), closeAddResult);
+                    const friendly = resultFriendly;
+                    run(() => store.addKothResult(nightId, side.winner!, side.loser!, false, friendly), closeAddResult);
                   }}
                 >
                   <Icon name="mdi-plus" />

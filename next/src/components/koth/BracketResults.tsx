@@ -15,6 +15,7 @@ type Row = Record<string, any>;
 // The mark of what a result did to the crown; a game between two others leaves no mark
 const CROWN_ICON: Record<string, string> = { moved: "mdi-crown", held: "mdi-shield-crown-outline" };
 
+const FRIENDLY = "Friendly: not for the crown"; // a game played outside the fight for the crown
 const INFERRED = "Inferred from the play order";
 const WITHDREW = "Did not play the next series; read as leaving the throne";
 const UNKNOWN_WINNER = "Neither player played the next series, so the winner is not known";
@@ -29,6 +30,7 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
   // a name truncates inside its cell, so a long one never pushes the crown or Fix out of the card
   const cell = "flex min-w-0 items-center gap-1.5 overflow-hidden [&_.name]:truncate [&_.player-name]:min-w-0 [&_.player-name]:max-w-full";
   const keys = (["moved", "held"] as const).filter((throne) => played.some((row) => row.throne === throne));
+  const friendly = played.some((row) => row.friendly);
   return (
     <>
       <table className="w-full table-fixed border-collapse text-sm">
@@ -117,6 +119,11 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
                         <Icon name={CROWN_ICON[row.throne]} size={16} className={row.inferred ? "text-muted-foreground" : "text-primary-text"} />
                         <span className="sr-only">{row.inferred ? `${throne}, ${INFERRED.toLowerCase()}` : throne}</span>
                       </TapTooltip>
+                    ) : row.friendly ? (
+                      <TapTooltip content={FRIENDLY}>
+                        <Icon name="mdi-handshake-outline" size={16} className="text-muted-foreground" />
+                        <span className="sr-only">{FRIENDLY}</span>
+                      </TapTooltip>
                     ) : null}
                   </td>
                 )}
@@ -134,7 +141,7 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
           })}
         </tbody>
       </table>
-      {keys.length ? (
+      {keys.length || friendly ? (
         <p className="mb-0 mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {keys.map((throne) => (
             <span key={throne} className="inline-flex items-center gap-1">
@@ -142,6 +149,12 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
               {throneWord({ throne })}
             </span>
           ))}
+          {friendly ? (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="mdi-handshake-outline" size={14} />
+              Friendly
+            </span>
+          ) : null}
         </p>
       ) : null}
     </>

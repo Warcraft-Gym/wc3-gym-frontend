@@ -2,6 +2,7 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/Icon";
 import { TapTooltip } from "@/components/ui/TapTooltip";
 import { BoardPlayer } from "@/components/koth/BoardPlayer";
@@ -61,12 +62,15 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
             const throne = throneWord(row);
             // with no winner known, the words take the loser and the crown columns together
             const unknownLeft = row.winner_left && row.undecided;
+            // a friendly is out of play, so its sides read at medium emphasis; its mark and Fix keep full strength
+            const quiet = row.friendly && "opacity-(--v-medium-emphasis-opacity)";
             return (
               <tr key={row.series_id} className="border-t border-border/70">
-                <td className="tnum py-1.5 pr-1 text-right text-xs text-muted-foreground">{total - index}</td>
-                <td className="py-1.5 pl-2">
+                <td className={cn("tnum py-1.5 pr-1 text-right text-xs text-muted-foreground", quiet)}>{total - index}</td>
+                <td className={cn("py-1.5 pl-2", quiet)}>
                   <span className={cell}>
-                    <span className={cn("h-2 w-2 shrink-0 rounded-[2px]", row.undecided ? "bg-draw" : "bg-win")} aria-hidden="true" />
+                    {/* a friendly's win counts for nothing, so its square is hollow */}
+                    <span className={cn("h-2 w-2 shrink-0 rounded-[2px]", row.undecided ? "bg-draw" : row.friendly ? "border border-win" : "bg-win")} aria-hidden="true" />
                     {/* a phone drops "Withdrew" under the name when both do not fit */}
                     <span className="flex min-w-0 items-center gap-x-1.5 max-sm:flex-wrap">
                       {/* the queue shows each race; a result names the player, so the name keeps the cell */}
@@ -79,10 +83,10 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
                     </span>
                   </span>
                 </td>
-                <td className="py-1.5 pl-2" colSpan={unknownLeft ? 2 : undefined}>
+                <td className={cn("py-1.5 pl-2", quiet)} colSpan={unknownLeft ? 2 : undefined}>
                   {/* "Winner withdrew" drops under the second side when both do not fit */}
                   <div className={cn(unknownLeft && "flex flex-wrap items-center gap-x-1.5")}>
-                    <span className={cn(cell, !row.undecided && "[&_.name]:opacity-(--v-medium-emphasis-opacity)")}>
+                    <span className={cn(cell, !row.undecided && !row.friendly && "[&_.name]:opacity-(--v-medium-emphasis-opacity)")}>
                       {/* a series with no winner names its two sides, neither of them the loser */}
                       {row.undecided ? <span className="shrink-0 text-xs text-muted-foreground">vs</span> : null}
                       <BoardPlayer row={{ ...row.loser, mmr: null }} race={null} warn={false} noFlag={archived} />
@@ -158,6 +162,23 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
         </p>
       ) : null}
     </>
+  );
+}
+
+/** The friendlies whose two players stand in no one bracket: one card after the brackets, the same
+ *  table, drawn only while the night holds one. */
+export function FriendliesCard({ played, admin, clean }: { played: Row[]; admin?: BracketAdmin; clean?: boolean }) {
+  if (!played.length) return null;
+  return (
+    <Card className={cn("card gap-0 self-start py-0", clean && "text-[1.0625rem] [&_.text-xs]:text-sm")}>
+      <CardHeader className={cn("flex items-center gap-2 banner bg-banner p-3", clean && "p-4")}>
+        <CardTitle className={cn("flex-1 text-primary", clean && "text-[1.375rem]")}>Friendlies</CardTitle>
+        <span className="text-xs text-on-banner/80">Between brackets</span>
+      </CardHeader>
+      <div className="px-4 pb-3 pt-2.5">
+        <PlayedTable played={played} total={played.length} admin={admin} clean={clean} />
+      </div>
+    </Card>
   );
 }
 

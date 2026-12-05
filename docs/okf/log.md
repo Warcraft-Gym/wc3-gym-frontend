@@ -2,7 +2,7 @@
 
 ## 2026-12-05
 
-* **Update**: the KOTH run page's Add result dialog has a switch, "Friendly: not for the crown", that writes a played game which moves no crown and earns no place (`addKothResult` sends `friendly`). A friendly wears a muted handshake in the Results table, and the key names it. [KOTH](pages/koth.md) states it.
+* **Update**: the KOTH run page's Add result dialog has a switch, "Friendly: not for the crown", that writes a played game which moves no crown and earns no place (`addKothResult` sends `friendly`). A friendly wears a muted handshake, a hollow win square and both sides at medium emphasis in the Results table, and the key names it. With the switch on the pickers list every bracket's players, and a friendly between two brackets is listed in a "Friendlies" card after the brackets. [KOTH](pages/koth.md) states it.
 
 ## 2026-11-01
 

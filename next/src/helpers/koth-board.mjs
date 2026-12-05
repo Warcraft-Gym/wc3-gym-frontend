@@ -320,6 +320,13 @@ export function resultSides(bracket) {
   return unique.map((row) => ({ ...row, several: unique.filter((one) => one.user_id === row.user_id).length > 1 }));
 }
 
+// The rows a friendly may pair, one group per bracket with rows, the bracket it was opened from first
+export const friendlySides = (brackets = [], first) =>
+  [first, ...brackets.filter((bracket) => bracket?.division_id !== first?.division_id)]
+    .filter(Boolean)
+    .map((bracket) => ({ bracket, rows: resultSides(bracket) }))
+    .filter((group) => group.rows.length);
+
 // The race row each king plays next until an admin picks another: the row the board says wears the
 // crown, so a reload never shows a two-race king on his first race instead
 export const crownedPicks = (board) =>

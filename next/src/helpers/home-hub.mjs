@@ -125,6 +125,19 @@ export const seriesWhen = (row, now = DateTime.now()) => {
  *  @param {any} entry */
 export const seasonState = (entry) => (entry?.team ? 'playing' : entry?.signed_up ? 'waiting' : 'not_in');
 
+// The season fields a /me seasons row carries; its signed_up, team and captain are the member's own
+const ME_SEASON_FIELDS = ['id', 'name', 'league_short_name', 'phase', 'signups_open', 'scheduling_enabled', 'checkin_days', 'start_date', 'end_date'];
+
+/** The current season Home follows: its fresh /me row over its list row, else its list row, else the latest season.
+ *  @param {any[]} [seasons] the season list, oldest first @param {any} [me] the GET /me answer */
+export const homeSeason = (seasons = [], me = null) => {
+  const id = Number(me?.season_id);
+  const listed = seasons.find((season) => Number(season.id) === id);
+  const fresh = (me?.seasons ?? []).find((season) => Number(season.id) === id);
+  if (!fresh) return listed ?? seasons[seasons.length - 1] ?? null;
+  return { ...listed, ...Object.fromEntries(ME_SEASON_FIELDS.filter((key) => key in fresh).map((key) => [key, fresh[key]])) };
+};
+
 /** The round cards of a season as Home lists them: the rounds still to play in round order, the one
  *  in play first, then the rounds played, the most recent first.
  *  @param {any[]} [cards] the cards of roundCards */

@@ -14,6 +14,11 @@ export const WIZARD_STEPS = [
   { key: 'rounds', title: 'Round maps' },
 ];
 
+// A season's read carries a cup's settings (its stages, custom game and points table), and the backend
+// refuses them on any event but a cup, even unchanged, so a season write leaves them out
+const CUP_ONLY = ['custom_game', 'points_by_place', 'stages', 'map_ids'];
+export const seasonWrite = (season) => Object.fromEntries(Object.entries(season ?? {}).filter(([key]) => !CUP_ONLY.includes(key)));
+
 export const usesFixedMap = (mapRules) => (mapRules || DEFAULT_RULES).split(',').map((rule) => rule.trim()).includes('fixed');
 
 export const wizardSteps = (season) => WIZARD_STEPS.filter((step) => step.key !== 'rounds' || usesFixedMap(season?.map_rules));

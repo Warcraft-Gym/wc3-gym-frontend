@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-11
+
+* **Fix**: a season save sends no cup settings. The season read carries a cup's stages, custom game and points table, which the backend refuses on a GNL season even unchanged, so the season wizard and the maps page failed to save; `seasonWrite` in `next/src/helpers/season-wizard.mjs` leaves them out. [GNL season](pages/gnl-season.md).
+
 ## 2026-12-05
 
 * **Update**: the KOTH run page's Add result dialog has a switch, "Friendly: not for the crown", that writes a played game which moves no crown and earns no place (`addKothResult` sends `friendly`). A friendly wears a muted handshake, a hollow win square and both sides at medium emphasis in the Results table, and the key names it. With the switch on the pickers list every bracket's players, and a friendly between two brackets is listed in a "Friendlies" card after the brackets. [KOTH](pages/koth.md) states it.

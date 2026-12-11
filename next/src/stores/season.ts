@@ -2,6 +2,7 @@
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { findSeason, seasonSlug } from "@/helpers/season-slug.mjs";
 import { asSeason } from "@/helpers/season-phase.mjs";
+import { seasonWrite } from "@/helpers/season-wizard.mjs";
 import { byOldest } from "@/helpers/season-order.mjs";
 import { box, useBox } from "./box";
 
@@ -52,7 +53,7 @@ const members = ({ seasons, current_season, selectedSeasonId }: SeasonState) => 
       return season;
     },
     async updateSeason(season: Season) {
-      await fetchWrapper.put(`${backendUrl}/events/${season.id}`, season);
+      await fetchWrapper.put(`${backendUrl}/events/${season.id}`, seasonWrite(season));
     },
     async createSeason(season: Season) {
       const league = await gnlLeague();

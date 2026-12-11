@@ -238,13 +238,15 @@ export function MySeason({
     // a captain who plays on no roster checks into nothing, so his row reads only when the round ends
     const checkin = state === "not_in" ? "" : checkinLine(card);
     const when = card.over ? null : checkin || roundEndLine(card.endsAt, zone, viewerZone());
+    // the state of a round that takes no answer, drawn only where it says more than the line above
+    const chip = roundStateChip(card, asks);
     const fixture = fixtureOf(card.playday);
     return (
       <div key={card.playday} className={cn(ROW, card.current && "font-medium")}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>Round {card.playday}</span>
           <span className="text-sm font-normal text-muted-foreground">{card.label}</span>
-          {card.current ? <Badge className={toneClass("info")}>In play</Badge> : null}
+          {card.current && card.started ? <Badge className={toneClass("info")}>In play</Badge> : null}
         </div>
         {when ? <div className="text-sm font-normal text-muted-foreground">{when}</div> : null}
 
@@ -255,9 +257,9 @@ export function MySeason({
           <>
             {card.takes ? (
               <Availability card={card} saving={savingRound === card.playday} onAnswer={(want) => onAnswer(card.playday, want)} />
-            ) : (
-              <div className="mt-2 text-sm font-normal text-muted-foreground">{roundStateChip(card, asks)}</div>
-            )}
+            ) : chip !== when ? (
+              <div className="mt-2 text-sm font-normal text-muted-foreground">{chip}</div>
+            ) : null}
             {card.blocked && !card.pending ? (
               <button type="button" className="mt-1 cursor-pointer text-left text-sm font-normal text-primary-text underline" onClick={openBlockedTimes}>
                 Your blocked times cover this round

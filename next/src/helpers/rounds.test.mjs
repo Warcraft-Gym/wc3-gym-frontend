@@ -89,6 +89,28 @@ test('the current round is the first one not over, and a round is not a week', (
   assert.equal(currentRound([], DateTime.fromISO('2026-09-09T10:00')), null);
 });
 
+test('a round has started from midnight of its first day in the event zone, else in UTC', () => {
+  const rounds = [
+    { playday: 1, start_date: '2027-01-10', end_date: '2027-01-16' },
+    { playday: 2, start_date: '2027-01-17', end_date: '2027-01-23' },
+  ];
+  const at = (iso, zone = null) => roundCards({ rounds, answers: [], zone }, DateTime.fromISO(iso));
+  // before its start date round 1 is the current round all the same, but it has not started
+  assert.deepEqual(at('2026-12-11T10:00:00Z').map((card) => [card.current, card.started]), [[true, false], [false, false]]);
+  // 9 Jan 23:30 UTC is 10 Jan 00:30 in Berlin: on its start date in Berlin, still before it in UTC
+  assert.equal(at('2027-01-09T22:30:00Z', 'Europe/Berlin')[0].started, false);
+  assert.equal(at('2027-01-09T23:30:00Z', 'Europe/Berlin')[0].started, true);
+  assert.equal(at('2027-01-09T23:30:00Z')[0].started, false);
+  assert.equal(at('2027-01-10T00:00:00Z')[0].started, true);
+  // after its start date a round stays started, over or not
+  assert.deepEqual(at('2027-01-18T10:00:00Z').map((card) => [card.over, card.current, card.started]), [[true, false, true], [false, true, true]]);
+});
+
+test('a round with no start date has started', () => {
+  const cards = roundCards({ series: [{ id: 1, match: { playday: 2 }, player1_score: null, player2_score: null }] }, TODAY);
+  assert.deepEqual(cards.map((card) => [card.playday, card.current, card.started]), [[2, true, true]]);
+});
+
 const ME = 7;
 // The "Waiting for you" card: one line per job the player still owes, over every season
 const CARDS = [

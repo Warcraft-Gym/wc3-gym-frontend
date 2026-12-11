@@ -32,6 +32,11 @@ export const roundOver = (round, today = DateTime.now(), zone = null) => {
   return !!end && end <= today;
 };
 
+// A round has started once midnight of its first day has come in the event's zone; a round with no date always has
+/** @param {*} round @param {*} [today] @param {string|null} [zone] */
+export const roundStarted = (round, today = DateTime.now(), zone = null) =>
+  !round?.start_date || DateTime.fromISO(round.start_date, zone ? { zone } : undefined) <= today;
+
 // "Ends 27 Sep 00:00 Europe/Berlin · 26 Sep 18:00 EDT your time"; an event with no zone ends at 00:00 UTC
 /** @param {*} end @param {string|null} [zone] @param {string|null} [viewer] */
 export const roundEndLine = (end, zone = null, viewer = null) => {
@@ -93,6 +98,8 @@ export const roundCards = (
       stageName: round.stage_name ?? null,
       over,
       current,
+      // The current round reads "In play" only from its first day on
+      started: roundStarted(round, today, clock),
       opens,
       closes,
       open,

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  boundsOf, bracketLabel, canSignUp, foldedStored, storeFolded, streamPollMs, crownedPicks, fixChanges, heirOf, resultSides, cutsOf, defaultPair, hasSeries, leftSeats, movedQueue, myRacesOnBoard, nightStatus, openSeriesRows,
+  boundsOf, bracketLabel, canSignUp, foldedStored, friendlySides, storeFolded, streamPollMs, crownedPicks, fixChanges, heirOf, resultSides, cutsOf, defaultPair, hasSeries, leftSeats, movedQueue, myRacesOnBoard, nightStatus, openSeriesRows,
   orderedBrackets, placeInQueue, placeWord, queueIds, ratedPlayers, seatLeft, seatRow, shouldReread, skippedSeat,
   startButton, throneWord, wearsTheCrown, withdrawForfeitsCrown, withdrawForfeitsSeries,
 } from './koth-board.mjs';
@@ -368,6 +368,17 @@ test("heirOf offers the newest winner an empty throne, while he stands in line",
   assert.equal(heirOf({ ...bracket, king: { user_id: 1 } }), null);
   assert.equal(heirOf({ ...bracket, queue: [{ rows: [{ entrant_id: 40 }] }] }), null);
   assert.equal(heirOf({ ...bracket, played: [] }), null);
+});
+
+test("friendlySides groups every bracket's rows, the opened bracket first, and skips an empty one", () => {
+  const top = { division_id: 7, queue: [seat(1, "Alder", [row(10, "HU")])] };
+  const empty = { division_id: 8, queue: [] };
+  const low = { division_id: 9, king: seat(2, "Birch", [row(20, "OC")]) };
+  assert.deepEqual(friendlySides([top, empty, low], low).map((group) => [group.bracket.division_id, group.rows.map((one) => one.entrant_id)]), [
+    [9, [20]],
+    [7, [10]],
+  ]);
+  assert.deepEqual(friendlySides([top], null).map((group) => group.bracket.division_id), [7]);
 });
 
 test("resultSides lists every race row of the king and the line once, marking a player on two races", () => {

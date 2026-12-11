@@ -7,6 +7,7 @@ import { toneClass } from "@/components/ui/tone";
 import { SignupDialog } from "@/components/SignupDialog";
 import { BoardPlayer } from "@/components/koth/BoardPlayer";
 import { BracketCard } from "@/components/koth/BracketCard";
+import { FriendliesCard } from "@/components/koth/BracketResults";
 import { canSignUp, myRacesOnBoard, orderedBrackets, shouldReread, streamPollMs, withdrawForfeitsCrown, withdrawForfeitsSeries } from "@/helpers/koth-board.mjs";
 import { raceWrapper } from "@/helpers/races.js";
 import { useAuth, useEventStore } from "@/stores";
@@ -172,6 +173,7 @@ export function KothNightBoard({
         {brackets.map((bracket: Row) => (
           <BracketCard key={bracket.division_id} bracket={bracket} brackets={brackets} you={clean ? null : myId} clean={clean} />
         ))}
+        <FriendliesCard played={board.friendlies ?? []} clean={clean} />
       </div>
 
       {dialog ? <SignupDialog event={event} held={held} open onOpenChange={setDialog} onSignedUp={(_entrant, answer) => readBoard(true, answer)} /> : null}

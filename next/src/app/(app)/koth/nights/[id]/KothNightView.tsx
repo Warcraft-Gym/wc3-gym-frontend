@@ -7,7 +7,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/Field";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,10 +22,11 @@ import { StatusAlert } from "@/components/StatusAlert";
 import { HistoricalBoard } from "@/components/koth/HistoricalBoard";
 import { BoardPlayer } from "@/components/koth/BoardPlayer";
 import { BracketCard, raceName, seatMark, type BracketAdmin } from "@/components/koth/BracketCard";
+import { FriendliesCard } from "@/components/koth/BracketResults";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { dateRange } from "@/helpers/event-labels.mjs";
 import { domainOf, bandOf } from "@/helpers/divisions.mjs";
-import { boundsOf, bracketLabel, crownedPicks, cutsOf, fixChanges, movedQueue, nightStatus, openSeriesRows, orderedBrackets, queueIds, ratedPlayers, resultSides, seatKey, seatRow, shouldReread, wearsTheCrown } from "@/helpers/koth-board.mjs";
+import { boundsOf, bracketLabel, crownedPicks, cutsOf, fixChanges, friendlySides, movedQueue, nightStatus, openSeriesRows, orderedBrackets, queueIds, ratedPlayers, resultSides, seatKey, seatRow, shouldReread, wearsTheCrown } from "@/helpers/koth-board.mjs";
 import { nightBody, nightForm } from "@/helpers/koth.mjs";
 import { battleTagError } from "@/helpers/signup.mjs";
 import { useEventStore } from "@/stores";
@@ -210,7 +211,7 @@ export function KothNightView({ id }: { id: string }) {
 
   const openFix = (played: Row) => {
     const bracket = brackets.find((row) => (row.played ?? []).some((item: Row) => item.series_id === played.series_id));
-    const rows: Row[] = bracket?.played ?? [];
+    const rows: Row[] = bracket ? (bracket.played ?? []) : (board?.friendlies ?? []); // a friendly between two brackets is the night's
     fixToken.current++;
     // the bracket lists its results newest first, and the dialog counts them in play order
     setFix({ ...played, bracket, number: rows.length - rows.findIndex((item) => item.series_id === played.series_id), total: rows.length });
@@ -240,13 +241,15 @@ export function KothNightView({ id }: { id: string }) {
   const [resultFor, setResultFor] = useState<Row | null>(null);
   const [resultSide, setResultSide] = useState<{ winner: number | null; loser: number | null }>({ winner: null, loser: null });
   const [resultPreview, setResultPreview] = useState<{ key: string; lines?: Row[]; error?: string } | null>(null);
+  const [resultFriendly, setResultFriendly] = useState(false); // played, but not for the crown
   const resultToken = useRef(0); // the newest preview asked for, so a slow answer never overwrites a later pick
-  const pairKey = (side: { winner: number | null; loser: number | null }) => `${side.winner}:${side.loser}`;
+  const pairKey = (side: { winner: number | null; loser: number | null }, friendly: boolean) => `${side.winner}:${side.loser}:${friendly}`;
 
   const openAddResult = (bracket: Row) => {
     resultToken.current++;
     setResultFor(bracket);
     setResultSide({ winner: null, loser: null });
+    setResultFriendly(false);
     setResultPreview(null);
   };
 
@@ -255,24 +258,27 @@ export function KothNightView({ id }: { id: string }) {
     setResultFor(null);
   };
 
-  // Each pick reads the preview of the pair it makes, as soon as both sides name two rows
-  const pickSide = async (which: "winner" | "loser", entrantId: number | null) => {
-    const side = { ...resultSide, [which]: entrantId };
+  // Each pick reads the preview of the result it makes, as soon as both sides name two rows
+  const readResult = async (side: { winner: number | null; loser: number | null }, friendly: boolean) => {
     setResultSide(side);
+    setResultFriendly(friendly);
     setResultPreview(null);
     const token = ++resultToken.current;
     if (!resultFor || side.winner == null || side.loser == null || side.winner === side.loser) return;
     try {
-      const answer = await store.addKothResult(nightId, side.winner, side.loser, true);
-      if (token === resultToken.current) setResultPreview({ key: pairKey(side), lines: fixChanges(board, answer, resultFor.division_id, -1) });
+      const answer = await store.addKothResult(nightId, side.winner, side.loser, true, friendly);
+      if (token === resultToken.current) setResultPreview({ key: pairKey(side, friendly), lines: fixChanges(board, answer, resultFor.division_id, -1) });
     } catch (e) {
-      if (token === resultToken.current) setResultPreview({ key: pairKey(side), error: (e as Error).message });
+      if (token === resultToken.current) setResultPreview({ key: pairKey(side, friendly), error: (e as Error).message });
     }
   };
+  const pickSide = (which: "winner" | "loser", entrantId: number | null) => readResult({ ...resultSide, [which]: entrantId }, resultFriendly);
 
-  const resultRows: Row[] = resultSides(resultFor);
+  // a friendly may pair two brackets, so its pickers list every bracket's players under its name
+  const resultGroups: Row[] = !resultFor ? [] : resultFriendly ? friendlySides(brackets, resultFor) : [{ bracket: resultFor, rows: resultSides(resultFor) }];
+  const resultRows: Row[] = resultGroups.flatMap((group) => group.rows);
   const sideLabel = (row?: Row) => (!row ? "Pick a player" : row.several ? `${row.name} (${raceName(row.race)})` : row.name);
-  const resultReady = resultPreview?.key === pairKey(resultSide);
+  const resultReady = resultPreview?.key === pairKey(resultSide, resultFriendly);
   const resultLines: Row[] | null = resultReady ? (resultPreview?.lines ?? null) : null;
 
   // The lines of What changes; a removed series takes its replay with it
@@ -581,6 +587,7 @@ export function KothNightView({ id }: { id: string }) {
           {brackets.map((bracket: Row) => (
             <BracketCard key={bracket.division_id} bracket={bracket} brackets={brackets} admin={board?.closed ? undefined : admin} />
           ))}
+          <FriendliesCard played={board?.friendlies ?? []} admin={board?.closed ? undefined : admin} />
         </div>
       )}
 
@@ -591,7 +598,7 @@ export function KothNightView({ id }: { id: string }) {
           {fix ? (
             <>
               <p className="mb-0 px-4 pt-3 text-sm text-muted-foreground">
-                {fix.bracket ? `${bracketLabel(brackets, fix.bracket).name}, ` : ""}series {fix.number} of {fix.total}
+                {fix.bracket ? bracketLabel(brackets, fix.bracket).name : "Friendlies"}, series {fix.number} of {fix.total}
               </p>
               <fieldset className="m-0 flex flex-col gap-2 border-0 p-4">
                 <legend className="mb-2 text-sm text-muted-foreground">What happened?</legend>
@@ -662,16 +669,32 @@ export function KothNightView({ id }: { id: string }) {
                         <SelectValue>{(id: number | null) => sideLabel(resultRows.find((row) => row.entrant_id === id))}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {resultRows.map((row) => (
-                          <SelectItem key={row.entrant_id} value={row.entrant_id}>
-                            {sideLabel(row)}
-                          </SelectItem>
+                        {resultGroups.map((group) => (
+                          <SelectGroup key={group.bracket.division_id}>
+                            {resultGroups.length > 1 ? <SelectLabel>{bracketLabel(brackets, group.bracket).name}</SelectLabel> : null}
+                            {group.rows.map((row: Row) => (
+                              <SelectItem key={row.entrant_id} value={row.entrant_id}>
+                                {sideLabel(row)}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
                         ))}
                       </SelectContent>
                     </Select>
                   </Field>
                 ))}
               </div>
+              <Label className="mx-4 mb-4 flex w-fit items-center gap-2">
+                <Switch
+                  checked={resultFriendly}
+                  onCheckedChange={(friendly) => {
+                    // a counted result stays in its bracket, so a pick from another bracket is dropped
+                    const here = (id: number | null) => (friendly || resultSides(resultFor).some((row: Row) => row.entrant_id === id) ? id : null);
+                    readResult({ winner: here(resultSide.winner), loser: here(resultSide.loser) }, friendly);
+                  }}
+                />
+                Friendly: not for the crown
+              </Label>
               {resultSide.winner != null && resultSide.loser != null ? (
                 resultSide.winner === resultSide.loser ? (
                   <p className="mx-4 mb-4 mt-0 text-sm text-error">Pick two different players.</p>
@@ -687,7 +710,8 @@ export function KothNightView({ id }: { id: string }) {
                   disabled={busy || !resultLines}
                   onClick={() => {
                     const side = resultSide;
-                    run(() => store.addKothResult(nightId, side.winner!, side.loser!), closeAddResult);
+                    const friendly = resultFriendly;
+                    run(() => store.addKothResult(nightId, side.winner!, side.loser!, false, friendly), closeAddResult);
                   }}
                 >
                   <Icon name="mdi-plus" />

@@ -4,6 +4,13 @@ export function seasonAction(season) {
   return action === 'signup' && season.signups_open === false ? 'request' : action;
 }
 
+// The line beside "Ask to join": an open season has its signups closed, any other one has started
+export function askToJoinLine(season) {
+  if (seasonAction(season) !== 'request') return null;
+  const why = season.phase === 'open' ? 'Signups are closed' : 'It has started';
+  return `You are not signed up for ${season.name}. ${why}; ask the admins to join.`;
+}
+
 // Why My Season offers the token admin no sign up: it holds no Discord account
 export const SUPERADMIN_SIGNUP_NOTE = 'The admin token has no player account, so it cannot sign up. Sign in as a player to sign up.';
 

@@ -10,7 +10,7 @@ import { TeamName } from "@/components/TeamName";
 import { HomePanel, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { SitOutRestDialog } from "@/components/player/SitOutRestDialog";
 import { dateRange } from "@/helpers/event-labels.mjs";
-import { SUPERADMIN_SIGNUP_NOTE, seasonAction } from "@/helpers/events.mjs";
+import { SUPERADMIN_SIGNUP_NOTE, askToJoinLine, seasonAction } from "@/helpers/events.mjs";
 import { homeRounds, ownScore, seasonState, teamMatch } from "@/helpers/home-hub.mjs";
 import { checkinLine, roundCards, roundEndLine, roundStateChip } from "@/helpers/rounds.mjs";
 import { local } from "@/helpers/schedule.mjs";
@@ -316,7 +316,7 @@ export function MySeason({
         <p className="text-sm">{season.name} is over. The next season shows here as soon as it opens.</p>
       ) : state === "not_in" ? (
         <>
-          {/* the season's own signup lives here: the form while it takes signups, an ask to the admins once it runs */}
+          {/* the season's own signup lives here: the form while it takes signups, else an ask to the admins */}
           {superadmin && seasonAction(season) ? (
             <p className="text-sm">{SUPERADMIN_SIGNUP_NOTE}</p>
           ) : seasonAction(season) === "signup" ? (
@@ -335,7 +335,7 @@ export function MySeason({
             </div>
           ) : seasonAction(season) === "request" ? (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="min-w-0 flex-[1_1_200px] text-sm">You are not signed up for {season.name}. It has started; ask the admins to join.</p>
+              <p className="min-w-0 flex-[1_1_200px] text-sm">{askToJoinLine(season)}</p>
               <Button nativeButton={false} variant="outline" size="sm" className="text-primary-text" render={<Link href={`/signup?season=${seasonSlug(season)}`} />}>
                 Ask to join
               </Button>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actOnEvent, blocksHint, cardButton, checkInFor, eventActionButton, leaveWord, hideResultsStored, seasonAction, storeHideResults } from './events.mjs';
+import { actOnEvent, askToJoinLine, blocksHint, cardButton, checkInFor, eventActionButton, leaveWord, hideResultsStored, seasonAction, storeHideResults } from './events.mjs';
 
 // one row of GET /me/events; the caller's own state rides on it
 const row = (over) => ({
@@ -17,6 +17,19 @@ test('the phase and signups_open decide the action', () => {
   assert.equal(seasonAction({ phase: 'overdue' }), 'request');
   assert.equal(seasonAction({ phase: 'complete' }), null);
   assert.equal(seasonAction(null), null);
+});
+
+test('the ask to join line says signups are closed before the start, and that it has started after', () => {
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'open', signups_open: false }), 'You are not signed up for GNL S20. Signups are closed; ask the admins to join.');
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'commenced' }), 'You are not signed up for GNL S20. It has started; ask the admins to join.');
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'overdue', signups_open: false }), 'You are not signed up for GNL S20. It has started; ask the admins to join.');
+});
+
+test('the ask to join line is absent where the season takes signups or is over', () => {
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'open' }), null);
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'open', signups_open: true }), null);
+  assert.equal(askToJoinLine({ name: 'GNL S20', phase: 'complete' }), null);
+  assert.equal(askToJoinLine(null), null);
 });
 
 test('every action word the member read answers picks one button, or none', () => {

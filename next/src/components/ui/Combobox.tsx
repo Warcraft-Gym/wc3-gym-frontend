@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -46,6 +46,17 @@ export function Combobox<T extends ComboboxItem>({
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const chosen = items.find((i) => i.value === value) ?? null;
+  // the list opens on the chosen row, as a select does; the key is the one its CommandItem carries, trimmed as cmdk trims it
+  const opensOn = chosen ? (onSearch ? chosen.value : chosen.title).trim() : undefined;
+  // each open mounts a new list; cmdk calls its ref on every render, so the list centres once, on the first call
+  const centred = useRef<HTMLDivElement | null>(null);
+  const centreChosen = (list: HTMLDivElement | null) => {
+    if (!list || list === centred.current) return;
+    centred.current = list;
+    const row = [...list.querySelectorAll<HTMLElement>("[cmdk-item]")].find((el) => el.dataset.value === opensOn);
+    // the chosen row sits in the middle, so the rows on both sides show; only the list scrolls, never the page
+    if (row) list.scrollTop = row.offsetTop - list.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+  };
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* an id names the Field label that titles this control, so the aria-label stays for the rest */}
@@ -58,7 +69,7 @@ export function Combobox<T extends ComboboxItem>({
         }
       />
       <PopoverContent className="w-(--anchor-width) p-0" align="start">
-        <Command shouldFilter={!onSearch}>
+        <Command shouldFilter={!onSearch} defaultValue={opensOn}>
           {onSearch ? (
             <CommandInput
               placeholder={placeholder}
@@ -71,7 +82,7 @@ export function Combobox<T extends ComboboxItem>({
           ) : (
             <CommandInput placeholder={placeholder} />
           )}
-          <CommandList>
+          <CommandList ref={centreChosen}>
             <CommandEmpty>{empty}</CommandEmpty>
             {items.map((item) => (
               <CommandItem

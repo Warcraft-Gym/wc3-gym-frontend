@@ -70,12 +70,10 @@ export function startZone(browserZone, country) {
   return zone ? { zone, fallback: 'country' } : { zone: 'UTC', fallback: 'utc' };
 }
 
-// The page heading and the card title for a state: only a state that still takes a signup names the season
+// The page heading and the card title for a state: a state that takes a signup offers it, a joined member reads the season alone
 export function signupTitles(state, seasonName) {
-  return {
-    heading: state === 'profile' ? 'Your Profile' : 'Your Signup',
-    card: seasonName && !['profile', 'over'].includes(state) ? `Sign up for ${seasonName}` : 'Your Details',
-  };
+  const card = !seasonName || ['profile', 'over'].includes(state) ? 'Your Details' : state === 'joined' ? seasonName : `Sign up for ${seasonName}`;
+  return { heading: state === 'profile' ? 'Your Profile' : 'Your Signup', card };
 }
 
 // The shape every door takes: a name with no space and no hash, then # and 3 to 8 digits

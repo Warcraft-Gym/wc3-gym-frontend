@@ -2,6 +2,7 @@
 
 ## 2026-12-11
 
+* **Update**: the [signup form](pages/member.md) labels country, main race and timezone above each select, takes the shared battle tag rule and sentence (`battleTagError`) with the one example `Name#1234`, titles a joined member's card with the season's name alone, and brings the note of a failed submit into view at once. A [`Combobox`](concepts/shared-components.md) opens its list on the chosen row, in the middle of the list.
 * **Update**: on [Home](pages/member.md) a round of "My GNL Season" prints its check-in line once, and the current round carries "In play" only from midnight of its first day on the season's clock, its round end zone, else UTC (`roundStarted`); a round with no dates carries it while it is current.
 * **Update**: the [signup form](pages/member.md) answered as closed shows one note, the backend's message, and reads `/me` again, so the next visit prefills the saved values. A browser zone of `Etc/Unknown` counts as no browser zone, so the timezone starts on the country's main zone, else UTC (`startZone`).
 * **Update**: [Home](pages/member.md) takes the current season's name, phase, signup and scheduling switches, check-in days and dates from its `/me` row, laid over the season-list row of the same id, and shows a season the list does not hold yet from its `/me` row alone (`homeSeason`). When a later `/me` answer names another current season, Home reads that season's `GET /player-series`. [The backend contract](concepts/backend-contract.md) lists the `/me` season fields Home reads.

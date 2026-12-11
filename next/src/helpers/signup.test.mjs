@@ -70,10 +70,11 @@ test('/signup offers the same action as the home page for every season', () => {
   }
 });
 
-test('only a state that still takes a signup names the season', () => {
+test('a state that still takes a signup offers it, and a member who joined reads the season alone', () => {
   assert.equal(signupTitles('signup', 'GNL S18').card, 'Sign up for GNL S18');
   assert.equal(signupTitles('request', 'GNL S18').card, 'Sign up for GNL S18');
-  assert.equal(signupTitles('joined', 'GNL S18').card, 'Sign up for GNL S18');
+  assert.equal(signupTitles('joined', 'GNL S18').card, 'GNL S18');
+  assert.equal(signupTitles('joined', '').card, 'Your Details');
   // the over state says the season is over right below the title, so the title must not offer a signup
   assert.equal(signupTitles('over', 'GNL S18').card, 'Your Details');
   assert.equal(signupTitles('profile', 'GNL S18').card, 'Your Details');

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import { discordMark } from "@/assets/discordMark.js";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { findCountry } from "@/helpers/countries.js";
 import { raceWrapper } from "@/helpers/races.js";
-import { isTagError, signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { battleTagError, isTagError, signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { useAuth, useSeason } from "@/stores";
 import type { Me } from "@/stores";
@@ -28,7 +28,6 @@ type SignupLink = { player: string; discord_id: string; battle_tag: string; mess
 
 type Season = { id: number; name?: string; signed_up?: boolean; scheduling_enabled?: boolean };
 
-const BATTLE_TAG = /^\S+#\d+$/; // BattleTag format like Name#123456
 const raceName = (id: string) => raceWrapper.getRaceObject(id)?.name ?? id;
 const filled = (value: string) => !!value && String(value).trim().length > 0;
 
@@ -75,6 +74,9 @@ export function PublicSignupView() {
   // The backend's answer when the season was not open: the profile is saved, the signup is not
   const [closedMessage, setClosedMessage] = useState("");
   const [submitError, setSubmitError] = useState("");
+  // a new value per failed submit, so each one brings the note under the form into view
+  const [failure, setFailure] = useState<object | null>(null);
+  const failureNote = useRef<HTMLDivElement>(null);
 
   const season = seasons.find((x) => String(x.id) === String(selectedSignupSeasonId)) ?? null;
   // /me answers per season, so the signed-up state follows the season the page acts on
@@ -91,10 +93,15 @@ export function PublicSignupView() {
   const submitLabel = editing ? "Save my details" : ({ request: "Ask to join", profile: "Save my profile" }[state] ?? "Complete signup");
 
   // require the session's discord fields and all user-provided fields
-  const isFormValid = !!me?.discord_id && !!me?.name && filled(name) && filled(battleTag) && BATTLE_TAG.test(battleTag) && filled(country) && filled(race) && !!timezone;
-  // field messages for feedback beside the field
-  const battleTagError = !filled(battleTag) ? (attempted ? "BattleTag is required" : null) : BATTLE_TAG.test(battleTag) ? null : "BattleTag must be like Name#123456";
+  const isFormValid = !!me?.discord_id && !!me?.name && filled(name) && filled(battleTag) && !battleTagError(battleTag) && filled(country) && filled(race) && !!timezone;
+  // field messages for feedback beside the field; a typed tag takes the shared rule and sentence
+  const tagMessage = !filled(battleTag) ? (attempted ? "BattleTag is required" : null) : battleTagError(battleTag);
   const required = (value: string, message: string) => (attempted && !filled(value) ? message : null);
+
+  // instant, so no motion runs; it acts only after a failed submit, never while the player types
+  useEffect(() => {
+    if (failure) failureNote.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [failure]);
 
   useEffect(() => {
     let alive = true;
@@ -118,6 +125,7 @@ export function PublicSignupView() {
     // basic client-side validation
     if (!isFormValid) {
       setSubmitError("Please fill all required fields before submitting.");
+      setFailure({});
       return;
     }
 
@@ -125,7 +133,7 @@ export function PublicSignupView() {
     try {
       const payload = {
         name,
-        battleTag,
+        battleTag: battleTag.trim(),
         country,
         race,
         timezone: timezone || undefined,
@@ -155,6 +163,8 @@ export function PublicSignupView() {
       if (e?.link) setLink({ ...e.link, message });
       else if (isTagError(message)) setTagRefusal(message);
       else setSubmitError(message);
+      // the tag field shows its own refusal; every other failure reads in the note under the form
+      if (e?.link || !isTagError(message)) setFailure({});
     } finally {
       setSubmitting(false);
     }
@@ -230,7 +240,7 @@ export function PublicSignupView() {
               <Note className="mb-4">
                 Your BattleTag is your{" "}
                 <a href="https://w3champions.com/" target="_blank" rel="noopener noreferrer">W3Champions</a>{" "}
-                ID, as <code>Name#12345</code>.
+                ID, as <code>Name#1234</code>.
               </Note>
               <form noValidate onSubmit={onSubmit}>
                 <div className="grid gap-4 md:grid-cols-2">
@@ -251,30 +261,30 @@ export function PublicSignupView() {
                     </InputGroup>
                   </Field>
 
-                  <Field label="Player name (EAShibby)" htmlFor="signup-name" error={required(name, "Player name is required")}>
+                  <Field label="Player name" htmlFor="signup-name" error={required(name, "Player name is required")}>
                     <InputGroup>
                       <InputGroupAddon><Icon name="mdi-account" /></InputGroupAddon>
                       <InputGroupInput id="signup-name" value={name} onChange={(event) => setName(event.target.value)} />
                     </InputGroup>
                   </Field>
-                  <Field label="Player BattleTag (EAShibby#12342)" htmlFor="signup-battletag" error={battleTagError || tagRefusal || null}>
+                  <Field label="Player BattleTag" htmlFor="signup-battletag" error={tagMessage || tagRefusal || null}>
                     <InputGroup>
                       <InputGroupAddon><Icon name="mdi-pound" /></InputGroupAddon>
-                      <InputGroupInput id="signup-battletag" value={battleTag} required aria-invalid={!!(battleTagError || tagRefusal)} onChange={(event) => { setBattleTag(event.target.value); setTagRefusal(""); }} />
+                      <InputGroupInput id="signup-battletag" value={battleTag} required aria-invalid={!!(tagMessage || tagRefusal)} onChange={(event) => { setBattleTag(event.target.value); setTagRefusal(""); }} />
                     </InputGroup>
                   </Field>
                 </div>
 
                 <div className="mt-4 grid gap-4 md:grid-cols-3">
-                  <div>
-                    <CountrySelect value={country || null} onChange={(value) => setCountry(value ?? "")} />
-                    <FieldError message={required(country, "Player country is required")} />
-                  </div>
-                  <div>
-                    <RaceSelect label="Main race" value={race || null} onChange={(value) => setRace(value ?? "")} />
-                    <FieldError message={required(race, "Main race is required")} />
-                  </div>
-                  <Combobox label="Timezone" items={timezones} value={timezone} onChange={(zone) => setZonePick(zone || "")} />
+                  <Field label="Player country" htmlFor="signup-country" error={required(country, "Player country is required")}>
+                    <CountrySelect id="signup-country" label="Pick a country" value={country || null} onChange={(value) => setCountry(value ?? "")} />
+                  </Field>
+                  <Field label="Main race" htmlFor="signup-race" error={required(race, "Main race is required")}>
+                    <RaceSelect id="signup-race" label="Pick a race" value={race || null} onChange={(value) => setRace(value ?? "")} />
+                  </Field>
+                  <Field label="Timezone" htmlFor="signup-timezone">
+                    <Combobox id="signup-timezone" label="Pick a timezone" items={timezones} value={timezone} onChange={(zone) => setZonePick(zone || "")} />
+                  </Field>
                 </div>
 
                 {zoneWarning ? (
@@ -301,29 +311,32 @@ export function PublicSignupView() {
                   {closedMessage}
                 </Note>
               ) : null}
-              {link ? (
-                <Note type="warning" className="mt-4">
-                  <strong>{link.message}</strong> Send an admin these two lines on Discord.
-                  <pre className="mt-2 whitespace-pre-line rounded bg-surface-bright p-2 font-mono text-sm select-all">{linkLines(link)}</pre>
-                  <Button variant="outline" className="mt-2" onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(linkLines(link));
-                        setCopied(true);
-                      } catch {
-                        setCopyFailed(true);
-                      }
-                    }}>
-                    <Icon name={copied ? "mdi-check" : "mdi-content-copy"} />
-                    {copied ? "Copied" : "Copy for the admin"}
-                  </Button>
-                  {copyFailed ? <p className="mt-1.5 text-xs">Copy failed. Select the two lines and copy them.</p> : null}
-                </Note>
-              ) : null}
-              {submitError ? (
-                <Note type="error" className="mt-4">
-                  Error: {submitError}
-                </Note>
-              ) : null}
+              {/* the margin keeps the failure above the phone's bottom tab bar when it scrolls into view */}
+              <div ref={failureNote} className="scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))] min-[960px]:scroll-mb-4">
+                {link ? (
+                  <Note type="warning" className="mt-4">
+                    <strong>{link.message}</strong> Send an admin these two lines on Discord.
+                    <pre className="mt-2 whitespace-pre-line rounded bg-surface-bright p-2 font-mono text-sm select-all">{linkLines(link)}</pre>
+                    <Button variant="outline" className="mt-2" onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(linkLines(link));
+                          setCopied(true);
+                        } catch {
+                          setCopyFailed(true);
+                        }
+                      }}>
+                      <Icon name={copied ? "mdi-check" : "mdi-content-copy"} />
+                      {copied ? "Copied" : "Copy for the admin"}
+                    </Button>
+                    {copyFailed ? <p className="mt-1.5 text-xs">Copy failed. Select the two lines and copy them.</p> : null}
+                  </Note>
+                ) : null}
+                {submitError ? (
+                  <Note type="error" className="mt-4">
+                    Error: {submitError}
+                  </Note>
+                ) : null}
+              </div>
             </div>
           )}
           {saved ? (
@@ -338,7 +351,5 @@ export function PublicSignupView() {
 }
 
 const linkLines = (link: SignupLink) => `Discord id: ${link.discord_id}\nBattle tag: ${link.battle_tag}`;
-
-const FieldError = ({ message }: { message: string | null }) => (message ? <p className="mt-1.5 text-xs text-error">{message}</p> : null);
 
 export default PublicSignupView;

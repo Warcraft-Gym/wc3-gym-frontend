@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { backendUrl, fetchWrapper } from "@/helpers";
+import { bnetBack } from "@/helpers/tags.mjs";
 
 // One row of UserPublic.tags
 export type PlayerTag = { id: number; tag: string; verified: boolean; active: boolean; source: string | null; first_seen: string | null; last_seen: string | null };
@@ -65,9 +66,10 @@ const store = {
   async answerPrompt(promptId: number, accept: boolean) {
     return await fetchWrapper.post(`${backendUrl}/users/me/prompts/${promptId}`, { accept });
   },
-  // The Blizzard sign-in address that links a Battle.net account; answers {url}
-  async startBnetLink() {
-    return await fetchWrapper.get(`${backendUrl}/users/me/bnet/start`);
+  // The Blizzard sign-in address that links a Battle.net account; Blizzard comes back to `back`,
+  // this page by default. Answers {url}
+  async startBnetLink(back: string = bnetBack(window.location.pathname, window.location.search)) {
+    return await fetchWrapper.get(`${backendUrl}/users/me/bnet/start?back=${encodeURIComponent(back)}`);
   },
   // Links the Battle.net account the return token names to the signed-in person; answers UserPublic
   async finishBnetLink(token: string) {

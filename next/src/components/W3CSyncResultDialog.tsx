@@ -54,7 +54,10 @@ export function W3CSyncResultDialog({
                   ))}
                 </div>
               ) : (
-                <div className="text-muted-foreground">Sync ongoing</div>
+                <div className="flex items-center gap-1.5 text-muted-foreground">
+                  <Icon name="mdi-loading mdi-spin" size={14} />
+                  Sync ongoing
+                </div>
               )}
             </div>
           ))}

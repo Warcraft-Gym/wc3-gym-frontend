@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addTagError, bnetNote, verifiedTag, canConfirmMerge, isListFilter, listFilterQuery, otherTags, playedAsTag, tagsActiveFirst } from './tags.mjs';
+import { addTagError, bnetBack, bnetNote, needsBnet, tagName, verifiedMain, verifiedTag, canConfirmMerge, isListFilter, listFilterQuery, otherTags, playedAsTag, tagsActiveFirst } from './tags.mjs';
 
 // A season row shows "as TAG" only when it was played under a tag the person no longer shows
 test('played as shows only when the tag differs from the current one', () => {
@@ -61,4 +61,29 @@ test('the verified tag is the one verified now and not before', () => {
   assert.equal(verifiedTag(after, before), 'New#2');
   assert.equal(verifiedTag(before, before), null);
   assert.equal(verifiedTag(null, null), null);
+});
+
+test('only a verified main tag counts for an entry of the player', () => {
+  const tags = [
+    { tag: 'Main#1', active: true, verified: false },
+    { tag: 'Alt#2', active: false, verified: true },
+  ];
+  assert.equal(verifiedMain({ tags }), null);
+  assert.equal(needsBnet({ user: { tags } }), true);
+  assert.equal(verifiedMain({ tags: [{ tag: 'Main#1', active: true, verified: true }] }), 'Main#1');
+  assert.equal(needsBnet({ user: { tags: [{ tag: 'Main#1', active: true, verified: true }] } }), false);
+  // a login with no profile makes one through Battle.net, so it is not asked here
+  assert.equal(needsBnet({ user: null }), false);
+  assert.equal(needsBnet(null), false);
+});
+
+test('Blizzard comes back to the page, without the answer of an earlier return', () => {
+  assert.equal(bnetBack('/signup', '?season=gnl-s19&bnet=tok&bnet_tag=A%231&reason=denied'), '/signup?season=gnl-s19');
+  assert.equal(bnetBack('/events/12', '?bnet=error&reason=denied'), '/events/12');
+  assert.equal(bnetBack('/profile'), '/profile');
+});
+
+test('a new profile is named after the tag without its number', () => {
+  assert.equal(tagName('Shibby#1234'), 'Shibby');
+  assert.equal(tagName(null), '');
 });

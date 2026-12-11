@@ -27,8 +27,9 @@ const store = {
   async getTeamsSeasonBasic(season_id: number) {
     return await fetchWrapper.get(`${backendUrl}/events/${season_id}/teams/basic`);
   },
-  async getTeamDetailsSeason(team_id: number, season_id: number) {
-    return await fetchWrapper.get(`${backendUrl}/events/${season_id}/teams/${team_id}`);
+  // A read after a series changed refetches it and refreshes the browser's copy
+  async getTeamDetailsSeason(team_id: number, season_id: number, fresh = false) {
+    return await fetchWrapper.get(`${backendUrl}/events/${season_id}/teams/${team_id}`, undefined, fresh ? { cache: "reload" } : undefined);
   },
   async uploadTeamImage(team_id: number, file: File, league_id: number | null = null) {
     const formData = new FormData();

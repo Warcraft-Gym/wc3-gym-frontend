@@ -1,10 +1,10 @@
 ---
 type: Domain Concept
 title: Shared components
-description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the play-times dialog lives, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
+description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the play-times dialog lives, how a page sends a player to Battle.net and back, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
 resource: ../../../DESIGN.md
 tags: [components, design]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T10:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - id: design
     resource: ../../../DESIGN.md
@@ -45,6 +45,9 @@ sources:
   - id: blocked-times-dialog
     resource: ../../../next/src/components/BlockedTimesDialog.tsx
     title: BlockedTimesDialog
+  - id: bnet-verify
+    resource: ../../../next/src/components/BnetVerify.tsx
+    title: The Battle.net verify button, the gate and the return
   - id: pick-grid
     resource: ../../../next/src/components/admin/PickGrid.tsx
     title: PickGrid
@@ -97,6 +100,10 @@ The hours a player can play are set in one dialog, which the app shell holds onc
 # RoundAnswer
 
 A round's answer is one dropdown that shows only the state the round holds: "Available", "Out", "No answer", or "Out (play times)" for an out derived from the play times (`answerState` in `next/src/helpers/rounds.mjs`). It offers "Available", "Out" and "No answer", and a pick writes that answer, so no answer sits beside the others in a colour of its own. Home's My Season and the owner's round cards both draw it, and it stays inert while the answer is read or saved.
+
+# BnetVerify
+
+A player verifies a battle tag with Battle.net from the page that asks for it, and comes back to that page. `BnetVerifyButton` reads "Verify with Battle.net" and leaves for Blizzard through `GET /users/me/bnet/start?back=<this page>` (`bnetBack` in `next/src/helpers/tags.mjs` drops the answer of an earlier return). `useBnetReturn` reads what Blizzard brought back once and cleans the address: for a member with a player row it finishes the link with `POST /users/me/bnet/finish` and reads `/me` again; for a login with none it keeps the token and the tag for the signup form. A page holds one `useBnetReturn`, so a link finishes once. `BnetNeeded` stands in place of a player's own cup entry while `needsBnet(me)` holds, a profile whose main tag Battle.net has not verified: "Verify your battle tag with Battle.net before you sign up. You come back here afterwards." `BnetReturnNote` says "Verified TAG. You can sign up now.", or why not, on a page that signs players up.
 
 # Loading
 

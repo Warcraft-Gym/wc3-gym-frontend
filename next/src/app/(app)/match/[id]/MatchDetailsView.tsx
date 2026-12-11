@@ -86,6 +86,7 @@ export function MatchDetailsView({ id }: { id: string }) {
 
   const [match, setMatch] = useState<Row>({});
   const [team1, setTeam1] = useState<Row>({});
+  const countedSeries = useRef(""); // the series the rosters' counts were last read for
   const [team2, setTeam2] = useState<Row>({});
   const [series, setSeries] = useState<Row[]>([]);
   const [draftSeries, setDraftSeries] = useState<Row[]>([]);
@@ -157,6 +158,8 @@ export function MatchDetailsView({ id }: { id: string }) {
     return seat ? Number(seat.team_id) : null;
   };
   const ownTeamId = seatTeamOf(match);
+  // a captain of either team syncs both rosters from W3Champions, as an admin does
+  const canSync = auth.isAdmin || ownTeamId != null;
 
   const roster1: Row[] = team1?.player_by_season?.[match.season_id] || [];
   const roster2: Row[] = team2?.player_by_season?.[match.season_id] || [];
@@ -238,7 +241,11 @@ export function MatchDetailsView({ id }: { id: string }) {
     ]);
     setSeries(rows || []);
     setDraftSeries(drafts || []);
-    return { rows: (rows || []) as Row[], drafts: (drafts || []) as Row[] };
+    // the published series and who plays them: what each player's series count in the rosters follows
+    const counted = (rows || []).map((row: Row) => `${row.id}:${row.player1_id}:${row.player2_id}`).sort().join();
+    const recount = counted !== countedSeries.current;
+    countedSeries.current = counted;
+    return { rows: (rows || []) as Row[], drafts: (drafts || []) as Row[], recount };
   };
 
   const fetchSeasonMatches = async (row: Row) => {
@@ -289,11 +296,11 @@ export function MatchDetailsView({ id }: { id: string }) {
     seriesStore.markDraftSeen(match.id, ownTeamId).catch(() => undefined);
   };
 
-  const fetchTeamDetails = async (row: Row) => {
+  const fetchTeamDetails = async (row: Row, fresh = false) => {
     try {
       const [t1, t2] = await Promise.all([
-        teamStore.getTeamDetailsSeason(row.team1_id, row.season_id),
-        teamStore.getTeamDetailsSeason(row.team2_id, row.season_id),
+        teamStore.getTeamDetailsSeason(row.team1_id, row.season_id, fresh),
+        teamStore.getTeamDetailsSeason(row.team2_id, row.season_id, fresh),
       ]);
       setTeam1(t1);
       setTeam2(t2);
@@ -345,8 +352,13 @@ export function MatchDetailsView({ id }: { id: string }) {
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const { rows, drafts } = await fetchSeriesRows(match.season_id, true);
-      await Promise.all([loadMissingSeriesPlayers(rows, drafts, seriesPlayerById), fetchDraftBoard(match, true)]);
+      const { rows, drafts, recount } = await fetchSeriesRows(match.season_id, true);
+      await Promise.all([
+        loadMissingSeriesPlayers(rows, drafts, seriesPlayerById),
+        fetchDraftBoard(match, true),
+        // a published, removed or changed series moves the planner's "Series played"
+        recount ? fetchTeamDetails(match, true) : null,
+      ]);
     } catch (error) {
       console.error("Failed to fetch match series:", error);
     } finally {
@@ -371,18 +383,21 @@ export function MatchDetailsView({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, ownTeamId, match.id]);
 
-  const syncEntry = (title: string, settled: PromiseSettledResult<any>): SyncEntry =>
-    settled.status === "fulfilled" ? { title, result: settled.value } : { title, error: settled.reason };
-
   const syncW3CTeams = async () => {
     setIsLoading(true);
-    setSyncEntries([]);
+    // the dialog opens on one "Sync ongoing" line per team, and each line fills as its team answers
+    const titles: string[] = [team1.name, team2.name];
+    setSyncEntries(titles.map((title) => ({ title })));
     setSyncDialog(true);
-    const [r1, r2] = await Promise.allSettled([
-      teamStore.syncPlayersW3C(match.team1_id, match.season_id),
-      teamStore.syncPlayersW3C(match.team2_id, match.season_id),
-    ]);
-    setSyncEntries([syncEntry(team1.name, r1), syncEntry(team2.name, r2)]);
+    const run = (index: number, teamId: number) =>
+      teamStore
+        .syncPlayersW3C(teamId, match.season_id)
+        .then(
+          (result: any): SyncEntry => ({ title: titles[index], result }),
+          (error: any): SyncEntry => ({ title: titles[index], error }),
+        )
+        .then((entry) => setSyncEntries((rows) => rows.map((row, i) => (i === index ? entry : row))));
+    await Promise.all([run(0, match.team1_id), run(1, match.team2_id)]);
     try {
       await fetchTeamDetails(match);
     } catch (error) {
@@ -740,7 +755,7 @@ export function MatchDetailsView({ id }: { id: string }) {
           match={match}
           seasonHref={seasonHref}
           matchesByRound={matchesByRound}
-          isAdmin={auth.isAdmin}
+          canSync={canSync}
           isLoading={isLoading}
           onSyncW3C={syncW3CTeams}
           onOpenMatch={(next) => (next === match.id ? undefined : router.push(`/match/${next}`))}
@@ -848,7 +863,7 @@ export function MatchDetailsView({ id }: { id: string }) {
         onSearchChange={(side, value) => setSearchQueryTeam((was) => was.map((one, i) => (i === side ? value : one)))}
         isDraft={newSeriesIsDraft}
         onIsDraftChange={setNewSeriesIsDraft}
-        isAdmin={auth.isAdmin}
+        canSync={canSync}
         isLoading={isLoading}
         error={creationSeriesError}
         onErrorClose={() => setCreationSeriesError(null)}

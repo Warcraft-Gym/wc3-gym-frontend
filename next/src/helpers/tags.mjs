@@ -33,6 +33,22 @@ export const BNET_REASONS = {
 };
 export const bnetNote = (bnet, reason) => (bnet === 'error' ? BNET_REASONS[reason] ?? 'Linking failed. Try again.' : null);
 
+// The main tag when Battle.net verified it, else null; a player's own cup or GNL entry needs one
+export const verifiedMain = (user) => (user?.tags ?? []).find((row) => row.active && row.verified)?.tag ?? null;
+
+// A member with a profile whose main tag Battle.net has not verified: their own entry asks for the link first
+export const needsBnet = (me) => !!me?.user && !verifiedMain(me.user);
+
+// The page Blizzard comes back to: this one, without the answer of an earlier return
+export const bnetBack = (pathname, search = '') => {
+  const query = new URLSearchParams(search);
+  for (const key of ['bnet', 'bnet_tag', 'reason']) query.delete(key);
+  return pathname + (query.size ? `?${query}` : '');
+};
+
+// The player name Battle.net gives a new profile: the tag without its number
+export const tagName = (tag) => String(tag ?? '').split('#')[0];
+
 // A merge runs only after its check came back with nothing that stops it
 export const canConfirmMerge = (preview) => !!preview && Array.isArray(preview.stops) && preview.stops.length === 0;
 

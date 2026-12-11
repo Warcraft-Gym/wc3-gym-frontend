@@ -23,6 +23,7 @@ import { HIDE_RESULTS, useHideResultsSwitch } from "@/components/hide-results";
 import { PlayerName } from "@/components/PlayerName";
 import { RaceIcon } from "@/components/RaceIcon";
 import { SignupDialog } from "@/components/SignupDialog";
+import { BnetReturnNote } from "@/components/BnetVerify";
 import { StageView } from "@/components/StageView";
 import { StatusAlert } from "@/components/StatusAlert";
 import { placeIcon, placeMedal, placings } from "@/helpers/awards.mjs";
@@ -622,6 +623,8 @@ export function EventView({ id }: { id: string }) {
               ) : null}
             </div>
           ) : null}
+          {/* a sign-up may have sent the player to Battle.net first */}
+          <BnetReturnNote className="mt-3 max-w-[70ch]" />
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Badge className={toneClass(null)}>

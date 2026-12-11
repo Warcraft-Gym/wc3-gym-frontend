@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toneClass } from "@/components/ui/tone";
 import { PageHeader } from "@/components/PageHeader";
 import { StatusAlert } from "@/components/StatusAlert";
+import { BnetReturnNote, BnetVerifyButton } from "@/components/BnetVerify";
 import {
   dateRange,
   EVENT_KINDS,
@@ -40,6 +41,7 @@ import { dayText, ruleLine } from "@/helpers/cup-recurrence.mjs";
 import { useAuth, useEventStore } from "@/stores";
 import { askAboutAnnouncements } from "@/components/AnnouncementPrompt";
 import { cn } from "@/lib/utils";
+import { needsBnet } from "@/helpers/tags.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -206,6 +208,8 @@ export function EventsView() {
       />
 
       <StatusAlert modelValue={error} onClose={() => setError(null)} />
+      {/* an invite's Accept may have sent the player to Battle.net first */}
+      <BnetReturnNote className="mb-4" />
 
       {invites.length ? (
         <Card className="card mb-6 border-primary/60">
@@ -232,13 +236,18 @@ export function EventsView() {
                   >
                     Decline
                   </Button>
-                  <Button
-                    size="sm"
-                    disabled={!!answering}
-                    onClick={() => answer(invite, true)}
-                  >
-                    Accept
-                  </Button>
+                  {/* accepting is the player's own entry, which needs a verified main tag */}
+                  {needsBnet(me) ? (
+                    <BnetVerifyButton size="sm" onError={setError} />
+                  ) : (
+                    <Button
+                      size="sm"
+                      disabled={!!answering}
+                      onClick={() => answer(invite, true)}
+                    >
+                      Accept
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

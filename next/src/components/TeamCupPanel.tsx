@@ -10,7 +10,9 @@ import { toneClass } from "@/components/ui/tone";
 import { PlayerName } from "@/components/PlayerName";
 import { TeamSignupDialog } from "@/components/TeamSignupDialog";
 import { missing, myTeam, teamState } from "@/helpers/cup-teams.mjs";
-import { useEventStore } from "@/stores";
+import { useAuth, useEventStore } from "@/stores";
+import { BnetNeeded, BnetVerifyButton } from "@/components/BnetVerify";
+import { needsBnet } from "@/helpers/tags.mjs";
 import { cn } from "@/lib/utils";
 import { askAboutAnnouncements } from "@/components/AnnouncementPrompt";
 
@@ -38,6 +40,9 @@ export function TeamCupPanel({
   onError: (message: string | null) => void;
 }) {
   const store = useEventStore();
+  const { me } = useAuth();
+  // a captain's signup and an accepted invite are the player's own entry: a verified main tag first
+  const unverified = needsBnet(me);
   const size: number = event.team_size;
   const mine = myTeam(entrants, userId) as Mine;
   const invite = invites.find((one) => one.event_id === event.id) ?? null;
@@ -76,18 +81,24 @@ export function TeamCupPanel({
               <div className="font-heading text-base font-bold">
                 {invite.captain?.name || "A captain"} invited you to {invite.team?.name}
               </div>
-              <div className="text-sm text-muted-foreground">Accept to play this cup in their {size}v{size} team.</div>
+              <div className="text-sm text-muted-foreground">
+                Accept to play this cup in their {size}v{size} team.{unverified ? " Verify your battle tag with Battle.net first." : ""}
+              </div>
             </div>
             <Button variant="outline" disabled={!!busy} onClick={() => work("decline", () => store.declineInvite(event.id, invite.team.id))}>
               Decline
             </Button>
-            <Button disabled={!!busy} onClick={() => work("accept", async () => {
-                await store.acceptInvite(event.id, invite.team.id);
-                askAboutAnnouncements();
-              })}>
-              {busy === "accept" ? <Icon name="mdi-loading mdi-spin" /> : <Icon name="mdi-check" />}
-              Accept
-            </Button>
+            {unverified ? (
+              <BnetVerifyButton onError={onError} />
+            ) : (
+              <Button disabled={!!busy} onClick={() => work("accept", async () => {
+                  await store.acceptInvite(event.id, invite.team.id);
+                  askAboutAnnouncements();
+                })}>
+                {busy === "accept" ? <Icon name="mdi-loading mdi-spin" /> : <Icon name="mdi-check" />}
+                Accept
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : null}
@@ -155,10 +166,14 @@ export function TeamCupPanel({
 
       {!mine && !invite && userId != null && event.signups_open ? (
         <div className="mt-4">
-          <Button onClick={() => open("signup")}>
-            <Icon name="mdi-account-group" />
-            Sign up a team
-          </Button>
+          {unverified ? (
+            <BnetNeeded />
+          ) : (
+            <Button onClick={() => open("signup")}>
+              <Icon name="mdi-account-group" />
+              Sign up a team
+            </Button>
+          )}
         </div>
       ) : null}
 

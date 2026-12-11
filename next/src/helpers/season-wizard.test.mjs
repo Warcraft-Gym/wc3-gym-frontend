@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedRounds, crewChanges, drawMatchups, freeSignups, dropUnpooled, fillRoundMaps, idDiff, matchupRows, roundsNeeded, stepProblem, weekOf, wizardSteps } from './season-wizard.mjs';
+import { changedRounds, crewChanges, drawMatchups, freeSignups, dropUnpooled, fillRoundMaps, idDiff, matchupRows, roundsNeeded, seasonWrite, stepProblem, weekOf, wizardSteps } from './season-wizard.mjs';
+
+test('a season write leaves out the cup settings its read carries', () => {
+  const read = { id: 7, name: 'S19', start_date: '2027-01-04', stages: [{ id: 1 }], custom_game: null, points_by_place: null, map_ids: [3] };
+  assert.deepEqual(seasonWrite(read), { id: 7, name: 'S19', start_date: '2027-01-04' });
+});
 
 const keys = (season) => wizardSteps(season).map((step) => step.key);
 

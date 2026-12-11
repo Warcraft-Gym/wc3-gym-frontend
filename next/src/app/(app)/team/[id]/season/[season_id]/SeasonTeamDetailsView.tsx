@@ -202,7 +202,7 @@ export function SeasonTeamDetailsView({ id, seasonKey }: { id: string; seasonKey
 
   const syncW3CTeam = async () => {
     setIsLoading(true);
-    setSyncEntries([]);
+    setSyncEntries([{ title: team?.name ?? "Team" }]); // "Sync ongoing" until the team answers
     setSyncDialog(true);
     try {
       setSyncEntries([{ title: team?.name ?? "Team", result: await teamStore.syncPlayersW3C(teamId, seasonId as number) }]);

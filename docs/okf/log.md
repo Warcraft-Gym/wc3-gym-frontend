@@ -1,8 +1,21 @@
 # Bundle history
 
+## 2026-12-11
+
+* **Fix**: a season save sends no cup settings. The season read carries a cup's stages, custom game and points table, which the backend refuses on a GNL season even unchanged, so the season wizard and the maps page failed to save; `seasonWrite` in `next/src/helpers/season-wizard.mjs` leaves them out. [GNL season](pages/gnl-season.md).
+
 ## 2026-12-05
 
 * **Update**: the KOTH run page's Add result dialog has a switch, "Friendly: not for the crown", that writes a played game which moves no crown and earns no place (`addKothResult` sends `friendly`). A friendly wears a muted handshake, a hollow win square and both sides at medium emphasis in the Results table, and the key names it. With the switch on the pickers list every bracket's players, and a friendly between two brackets is listed in a "Friendlies" card after the brackets. [KOTH](pages/koth.md) states it.
+
+## 2026-11-29
+
+* **Update**: a captain of either team gets "Sync W3C" on a fixture, as an admin does. [Fixtures and series](pages/fixtures-and-series.md).
+* **Fix**: the W3C sync dialog of a fixture and of a team opens on one "Sync ongoing" line per team, each filled as its team answers. The round planner reads the rosters again when the fixture's published series change, so "Series played" follows them, and the column sorts the pairs where both players have played least first. [Fixtures and series](pages/fixtures-and-series.md).
+
+## 2026-11-13
+
+* **Update**: a new profile comes from Battle.net. The [signup form](pages/member.md) shows the player name and battle tag read-only and asks a login with no profile to "Verify with Battle.net" first, then sends the link token; a member with an unverified main tag verifies before a season signup. A [cup](pages/leagues-and-events.md)'s signup dialog, "Sign up a team" and an invitation's Accept ask the same, and Blizzard comes back to the page that asked ([BnetVerify](concepts/shared-components.md)). The owner's edit dialog shows the name and tag read-only, and "Make main" shows on verified tags only ([players and stats](pages/players-and-stats.md)).
 
 ## 2026-11-01
 

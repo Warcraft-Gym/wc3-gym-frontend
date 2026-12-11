@@ -34,7 +34,7 @@ export function CreateSeriesDialog({
   onSearchChange,
   isDraft,
   onIsDraftChange,
-  isAdmin,
+  canSync,
   isLoading,
   error,
   onErrorClose,
@@ -50,7 +50,7 @@ export function CreateSeriesDialog({
   onSearchChange: (side: number, value: string) => void;
   isDraft: boolean;
   onIsDraftChange: (value: boolean) => void;
-  isAdmin: boolean;
+  canSync: boolean; // an admin, or a captain of either team
   isLoading: boolean;
   error: string | null;
   onErrorClose: () => void;
@@ -145,8 +145,8 @@ export function CreateSeriesDialog({
 
         <StatusAlert modelValue={error} onClose={onErrorClose} className="mx-4 mt-4" />
 
-        {/* the admin's sync sits over the rosters, so it takes no width from the tables */}
-        {isAdmin ? (
+        {/* the sync sits over the rosters, so it takes no width from the tables */}
+        {canSync ? (
           <div className="flex justify-end px-4 pt-4">
             <TapTooltip content="MMR and ladder matches">
               <Button onClick={onSyncW3C} disabled={isLoading}>

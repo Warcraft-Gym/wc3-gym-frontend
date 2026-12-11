@@ -81,7 +81,7 @@ export function matchupRow(a, b, { range, pairOf, at = null }) {
     b,
     difference,
     outside: !(difference <= range),
-    fewestGames: Math.min(a.played, b.played),
+    mostGames: Math.max(a.played, b.played),
     gamesSum: a.played + b.played,
     hours,
     // no blocked times count as free all week, so hours mean something only when both entered theirs
@@ -207,7 +207,8 @@ const byNumberDown = (x, y) => {
 };
 
 const COMPARE = {
-  games: (x, y) => x.fewestGames - y.fewestGames || x.gamesSum - y.gamesSum,
+  // both players low first: the busier player's count, then the two together
+  games: (x, y) => x.mostGames - y.mostGames || x.gamesSum - y.gamesSum,
   mmr: (x, y) => byNumber(x.difference, y.difference),
   // known hours first, most first; then the pairs whose hours mean nothing, by the smaller time-zone gap
   time: (x, y) => {

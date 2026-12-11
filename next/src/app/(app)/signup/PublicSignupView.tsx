@@ -10,6 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Note } from "@/components/ui/Note";
 import { CountrySelect } from "@/components/CountrySelect";
+import { BnetVerifyButton, useBnetReturn } from "@/components/BnetVerify";
 import { PageHeader } from "@/components/PageHeader";
 import { PlayerName } from "@/components/PlayerName";
 import { RaceIcon } from "@/components/RaceIcon";
@@ -18,7 +19,8 @@ import { discordMark } from "@/assets/discordMark.js";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { findCountry } from "@/helpers/countries.js";
 import { raceWrapper } from "@/helpers/races.js";
-import { isTagError, signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { tagName, verifiedMain } from "@/helpers/tags.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { useAuth, useSeason } from "@/stores";
 import type { Me } from "@/stores";
@@ -28,7 +30,6 @@ type SignupLink = { player: string; discord_id: string; battle_tag: string; mess
 
 type Season = { id: number; name?: string; signed_up?: boolean; scheduling_enabled?: boolean };
 
-const BATTLE_TAG = /^\S+#\d+$/; // BattleTag format like Name#123456
 const raceName = (id: string) => raceWrapper.getRaceObject(id)?.name ?? id;
 const filled = (value: string) => !!value && String(value).trim().length > 0;
 
@@ -43,9 +44,12 @@ export function PublicSignupView() {
   // Form fields (match the create player dialog). The Discord session identifies the player,
   // and the linked users row prefills the form.
   const [existing] = useState(() => me?.user);
-  const [name, setName] = useState<string>(existing?.name || "");
-  const [battleTag, setBattleTag] = useState<string>(existing?.battleTag || "");
-  const [tagRefusal, setTagRefusal] = useState("");
+  // Battle.net names the player: a profile's own name and tag, or the ones a first link brings back
+  const bnet = useBnetReturn();
+  const [bnetError, setBnetError] = useState("");
+  const verified = verifiedMain(me?.user) || (me?.user ? null : bnet.token && bnet.tag);
+  const name: string = me?.user?.name || tagName(bnet.tag);
+  const battleTag: string = me?.user?.battleTag || bnet.tag || "";
   const [link, setLink] = useState<SignupLink | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -90,10 +94,11 @@ export function PublicSignupView() {
   const entry = me?.user;
   const submitLabel = editing ? "Save my details" : ({ request: "Ask to join", profile: "Save my profile" }[state] ?? "Complete signup");
 
+  // A new profile and a season signup need a main tag Battle.net verified; a profile-only save does not
+  const linkFirst = !verified && (!me?.user || state === "signup");
   // require the session's discord fields and all user-provided fields
-  const isFormValid = !!me?.discord_id && !!me?.name && filled(name) && filled(battleTag) && BATTLE_TAG.test(battleTag) && filled(country) && filled(race) && !!timezone;
+  const isFormValid = !!me?.discord_id && !!me?.name && !linkFirst && filled(country) && filled(race) && !!timezone;
   // field messages for feedback beside the field
-  const battleTagError = !filled(battleTag) ? (attempted ? "BattleTag is required" : null) : BATTLE_TAG.test(battleTag) ? null : "BattleTag must be like Name#123456";
   const required = (value: string, message: string) => (attempted && !filled(value) ? message : null);
 
   useEffect(() => {
@@ -109,7 +114,6 @@ export function PublicSignupView() {
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setSubmitError("");
-    setTagRefusal("");
     setLink(null);
     setCopied(false);
     setCopyFailed(false);
@@ -117,15 +121,15 @@ export function PublicSignupView() {
     setAttempted(true);
     // basic client-side validation
     if (!isFormValid) {
-      setSubmitError("Please fill all required fields before submitting.");
+      setSubmitError(linkFirst ? "Verify your battle tag with Battle.net first." : "Please fill all required fields before submitting.");
       return;
     }
 
     setSubmitting(true);
     try {
+      // the link token makes the profile; a profile that exists sends none
       const payload = {
-        name,
-        battleTag,
+        bnet_token: me?.user ? undefined : bnet.token || undefined,
         country,
         race,
         timezone: timezone || undefined,
@@ -152,7 +156,6 @@ export function PublicSignupView() {
       const e = err as { message?: string; error?: string; link?: Omit<SignupLink, "message"> };
       const message = e?.message || e?.error || String(err);
       if (e?.link) setLink({ ...e.link, message });
-      else if (isTagError(message)) setTagRefusal(message);
       else setSubmitError(message);
     } finally {
       setSubmitting(false);
@@ -225,11 +228,23 @@ export function PublicSignupView() {
                 </Note>
               ) : null}
 
-              <Note className="mb-4">
-                Your BattleTag is your{" "}
-                <a href="https://w3champions.com/" target="_blank" rel="noopener noreferrer">W3Champions</a>{" "}
-                ID, as <code>Name#12345</code>.
-              </Note>
+              {verified ? null : (
+                <Note className="mb-4">
+                  <p>
+                    {me?.user
+                      ? "Verify your battle tag with Battle.net before you sign up for a season."
+                      : "Your player name and battle tag come from your Battle.net account. Sign in with Battle.net to prove the account is yours; you come back to this form."}
+                  </p>
+                  <div className="mt-2">
+                    <BnetVerifyButton onError={setBnetError} />
+                  </div>
+                </Note>
+              )}
+              {bnet.error || bnetError ? (
+                <Note type="error" className="mb-4">
+                  {bnet.error || bnetError}
+                </Note>
+              ) : null}
               <form noValidate onSubmit={onSubmit}>
                 <div className="grid gap-4 md:grid-cols-2">
                   <Field label="Discord ID" htmlFor="signup-discord-id">
@@ -249,16 +264,17 @@ export function PublicSignupView() {
                     </InputGroup>
                   </Field>
 
-                  <Field label="Player name (EAShibby)" htmlFor="signup-name" error={required(name, "Player name is required")}>
+                  {/* read-only: Battle.net gives the name and the tag */}
+                  <Field label="Player name" htmlFor="signup-name">
                     <InputGroup>
                       <InputGroupAddon><Icon name="mdi-account" /></InputGroupAddon>
-                      <InputGroupInput id="signup-name" value={name} onChange={(event) => setName(event.target.value)} />
+                      <InputGroupInput id="signup-name" value={name} placeholder="From Battle.net" disabled readOnly />
                     </InputGroup>
                   </Field>
-                  <Field label="Player BattleTag (EAShibby#12342)" htmlFor="signup-battletag" error={battleTagError || tagRefusal || null}>
+                  <Field label="BattleTag" htmlFor="signup-battletag" hint={verified ? "Verified with Battle.net" : undefined}>
                     <InputGroup>
-                      <InputGroupAddon><Icon name="mdi-pound" /></InputGroupAddon>
-                      <InputGroupInput id="signup-battletag" value={battleTag} required aria-invalid={!!(battleTagError || tagRefusal)} onChange={(event) => { setBattleTag(event.target.value); setTagRefusal(""); }} />
+                      <InputGroupAddon><Icon name={verified ? "mdi-check-decagram" : "mdi-pound"} /></InputGroupAddon>
+                      <InputGroupInput id="signup-battletag" value={battleTag} placeholder="From Battle.net" disabled readOnly />
                     </InputGroup>
                   </Field>
                 </div>
@@ -282,7 +298,7 @@ export function PublicSignupView() {
                 ) : null}
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button type="submit" disabled={submitting || success}>
+                  <Button type="submit" disabled={submitting || success || linkFirst || bnet.busy}>
                     <Icon name={state === "request" ? "mdi-account-question" : "mdi-check"} />
                     {submitLabel}
                   </Button>

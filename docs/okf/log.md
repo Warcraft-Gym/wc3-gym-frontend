@@ -2,6 +2,7 @@
 
 ## 2026-12-11
 
+* **Update**: the [signup form](pages/member.md) answered as closed shows one note, the backend's message, and reads `/me` again, so the next visit prefills the saved values. A browser zone of `Etc/Unknown` counts as no browser zone, so the timezone starts on the country's main zone, else UTC (`startZone`).
 * **Update**: [Home](pages/member.md) takes the current season's name, phase, signup and scheduling switches, check-in days and dates from its `/me` row, laid over the season-list row of the same id, and shows a season the list does not hold yet from its `/me` row alone (`homeSeason`). When a later `/me` answer names another current season, Home reads that season's `GET /player-series`. [The backend contract](concepts/backend-contract.md) lists the `/me` season fields Home reads.
 * **Update**: [Home](pages/member.md) draws "My GNL Season" for a member with no player row too, with the season's "Sign up" card while it takes signups. Beside "Ask to join", an open season with its signups closed reads "Signups are closed", and a season that runs reads "It has started" (`askToJoinLine`).
 

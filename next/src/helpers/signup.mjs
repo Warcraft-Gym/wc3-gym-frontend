@@ -64,7 +64,8 @@ export const COUNTRY_ZONE = {
 
 // The zone a signup starts on: the browser's, else the country's, else UTC; `fallback` names the stand-in
 export function startZone(browserZone, country) {
-  if (browserZone) return { zone: browserZone, fallback: null };
+  // a browser that knows no zone reports Etc/Unknown, which counts as no zone
+  if (browserZone && browserZone !== 'Etc/Unknown') return { zone: browserZone, fallback: null };
   const zone = COUNTRY_ZONE[String(country ?? '').toUpperCase()];
   return zone ? { zone, fallback: 'country' } : { zone: 'UTC', fallback: 'utc' };
 }

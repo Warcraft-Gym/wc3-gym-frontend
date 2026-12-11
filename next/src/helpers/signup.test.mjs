@@ -29,6 +29,11 @@ test('with neither a browser zone nor a known country the zone is UTC, with a wa
   assert.deepEqual(startZone(null, 'ZZ'), { zone: 'UTC', fallback: 'utc' });
 });
 
+test('a browser zone of Etc/Unknown counts as no browser zone', () => {
+  assert.deepEqual(startZone('Etc/Unknown', 'DE'), { zone: 'Europe/Berlin', fallback: 'country' });
+  assert.deepEqual(startZone('Etc/Unknown', ''), { zone: 'UTC', fallback: 'utc' });
+});
+
 test('every country the flag picker offers has a zone the browser accepts', () => {
   const codes = withExtras(base).map((c) => c.a2);
   assert.deepEqual(codes.filter((code) => !COUNTRY_ZONE[code]), []);

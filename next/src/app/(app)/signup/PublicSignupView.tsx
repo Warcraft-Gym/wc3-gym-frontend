@@ -137,6 +137,7 @@ export function PublicSignupView() {
       if (created?.signup === "closed" && ["signup", "request"].includes(state)) {
         setSuccess(true);
         setClosedMessage(created.message);
+        await fetchMe(); // the profile is saved, so the stored /me takes the new values
         return;
       }
       const fresh = await fetchMe();
@@ -219,7 +220,8 @@ export function PublicSignupView() {
                 <Note className="mb-4">No season is taking signups right now. Your profile is saved for the next one.</Note>
               ) : null}
 
-              {state === "request" ? (
+              {/* the backend's closed answer replaces this note once the form is sent */}
+              {state === "request" && !closedMessage ? (
                 <Note type="warning" className="mb-4">
                   <strong>Signups for {seasonName} are closed.</strong> Your profile still saves, and an admin may add you. There is no guarantee.
                 </Note>

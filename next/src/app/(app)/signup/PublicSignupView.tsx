@@ -90,7 +90,7 @@ export function PublicSignupView() {
   const titles = signupTitles(state, seasonName);
   const schedulingEnabled = season?.scheduling_enabled ?? true;
   const entry = me?.user;
-  const submitLabel = editing ? "Save my details" : ({ request: "Ask to join", profile: "Save my profile" }[state] ?? "Complete signup");
+  const submitLabel = editing ? "Save my details" : ({ request: "Save my details", profile: "Save my profile" }[state] ?? "Complete signup");
 
   // require the session's discord fields and all user-provided fields
   const isFormValid = !!me?.discord_id && !!me?.name && filled(name) && filled(battleTag) && !battleTagError(battleTag) && filled(country) && filled(race) && !!timezone;
@@ -295,7 +295,7 @@ export function PublicSignupView() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Button type="submit" disabled={submitting || success}>
-                    <Icon name={state === "request" ? "mdi-account-question" : "mdi-check"} />
+                    <Icon name="mdi-check" />
                     {submitLabel}
                   </Button>
                   {editing ? (

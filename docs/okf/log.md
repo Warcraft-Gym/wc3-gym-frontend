@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+* **Update**: [Home](pages/member.md) takes the current season's name, phase, signup and scheduling switches, check-in days and dates from its `/me` row, laid over the season-list row of the same id, and shows a season the list does not hold yet from its `/me` row alone (`homeSeason`). When a later `/me` answer names another current season, Home reads that season's `GET /player-series`. [The backend contract](concepts/backend-contract.md) lists the `/me` season fields Home reads.
 * **Update**: [Home](pages/member.md) draws "My GNL Season" for a member with no player row too, with the season's "Sign up" card while it takes signups. With no player row Home reads no `GET /player-series`.
 
 ## 2026-12-05

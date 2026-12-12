@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, myEventCards, ownScore, rowContext, seasonFixtures, seasonState, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, rowContext, seasonFixtures, seasonState, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
 
 test('on a phone the own season and the own events come first, then the upcoming series and events, then fantasy', () => {
   assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 });
@@ -164,6 +164,41 @@ test('the member is on a team, waiting for the draft, or not in the current seas
   assert.equal(seasonState({ id: 20, team: null, signed_up: true }), 'waiting');
   assert.equal(seasonState({ id: 20, team: null, signed_up: false }), 'not_in');
   assert.equal(seasonState(undefined), 'not_in');
+});
+
+// a /me seasons row is the season's own fields and the member's own fields
+const S19 = {
+  id: 19, name: 'GNL S19', league_short_name: 'GNL', phase: 'commenced', signups_open: false, scheduling_enabled: false,
+  checkin_days: 3, start_date: '2027-01-04', end_date: '2027-03-01',
+};
+const MINE = { signed_up: true, team: { id: 4, name: 'Blue' }, captain: true };
+
+test('the current season is its /me row laid over the list row of the same id, with no field of the member', () => {
+  const seasons = [
+    { id: 18, name: 'GNL S18', phase: 'complete' },
+    { id: 19, name: 'Season 19', league_short_name: 'GNL', phase: 'open', signups_open: true, scheduling_enabled: true, checkin_days: 2, start_date: '2027-01-01', end_date: '2027-02-28', round_end_zone: 'Europe/Berlin', early_checkin: true },
+  ];
+  const me = { season_id: 19, seasons: [{ ...S19, id: 20, name: 'GNL S20', ...MINE }, { ...S19, ...MINE }] };
+  assert.deepEqual(homeSeason(seasons, me), { ...S19, round_end_zone: 'Europe/Berlin', early_checkin: true });
+});
+
+test('a current season the list does not hold yet comes from its /me row alone, never the last row of the list', () => {
+  const seasons = [{ id: 17, name: 'GNL S17', phase: 'complete' }, { id: 18, name: 'GNL S18', phase: 'complete' }];
+  const open = { ...S19, phase: 'open', signups_open: true };
+  const me = { season_id: 19, seasons: [{ ...open, signed_up: false, team: null, captain: false }] };
+  assert.deepEqual(homeSeason(seasons, me), open);
+  assert.deepEqual(homeSeason([], me), open);
+});
+
+test('with no /me row of the current season, the season is the list row of its id, else the last row', () => {
+  const seasons = [{ id: 17, name: 'GNL S17', phase: 'complete' }, { id: 18, name: 'GNL S18', phase: 'complete' }];
+  // an admin closed the current season, so /me lists only the other running seasons
+  assert.equal(homeSeason(seasons, { season_id: 17, seasons: [{ ...S19, id: 20, ...MINE }] }), seasons[0]);
+  assert.equal(homeSeason(seasons, { season_id: 19, seasons: [] }), seasons[1]);
+  assert.equal(homeSeason(seasons, { season_id: null, seasons: [{ ...S19, ...MINE }] }), seasons[1]);
+  // /me has not answered yet
+  assert.equal(homeSeason(seasons, null), seasons[1]);
+  assert.equal(homeSeason([], null), null);
 });
 
 test('the rounds to play come first in order, the rounds played after, the most recent first', () => {

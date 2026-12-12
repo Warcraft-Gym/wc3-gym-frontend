@@ -86,8 +86,8 @@ export function HomeView() {
   const mine = myEventCards({ events: myEvents, ...eventsSide });
   const upcoming = upcomingEvents(myEvents, mine);
 
-  // A captain's fixtures: every one of the current season sits on its round in My Season, which only
-  // a member with a player row sees; the next one to draft of every other event stays in Upcoming Series
+  // A captain's fixtures: with a player row, every one of the current season sits on its round in My
+  // Season; the next one to draft of every other event stays in Upcoming Series
   const drafts = seasonFixtures(myEvents, playerId ? currentId : null);
 
   const loadGames = async (seasonId: number | null) => {
@@ -270,26 +270,24 @@ export function HomeView() {
       {/* the GNL panels stand on the left, the events on the right; a phone stacks them by PANEL_ORDER */}
       <div className="flex flex-col gap-5 min-[960px]:grid min-[960px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] min-[960px]:items-start">
         <div className="contents min-[960px]:flex min-[960px]:min-w-0 min-[960px]:flex-col min-[960px]:gap-5">
-          {playerId ? (
-            <MySeason
-              season={currentSeason}
-              entry={currentEntry}
-              data={games}
-              playerId={playerId}
-              viewer={viewer}
-              loading={loading}
-              savingRound={savingRound}
-              fixtures={drafts.matches}
-              order={PANEL_ORDER.games}
-              undo={undo}
-              superadmin={!!me?.superadmin}
-              onAnswer={answerRound}
-              onSitOut={sitOutRest}
-              onUndo={undoSitOut}
-              onSchedule={(series) => scheduleDialog.current?.open(series)}
-              onReport={(series) => reportDialog.current?.open(series)}
-            />
-          ) : null}
+          <MySeason
+            season={currentSeason}
+            entry={currentEntry}
+            data={games}
+            playerId={playerId}
+            viewer={viewer}
+            loading={loading}
+            savingRound={savingRound}
+            fixtures={drafts.matches}
+            order={PANEL_ORDER.games}
+            undo={undo}
+            superadmin={!!me?.superadmin}
+            onAnswer={answerRound}
+            onSitOut={sitOutRest}
+            onUndo={undoSitOut}
+            onSchedule={(series) => scheduleDialog.current?.open(series)}
+            onReport={(series) => reportDialog.current?.open(series)}
+          />
           <NextMatches rows={hub?.next ?? []} fixtures={drafts.others} loading={loading} failed={!hub} order={PANEL_ORDER.next} />
           {/* drawn once its reads say it has something to offer, so it never shows and then vanishes */}
           {fantasy.state ? (

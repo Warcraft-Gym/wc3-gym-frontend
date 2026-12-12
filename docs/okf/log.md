@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-14
+
+* **Update**: [Home](pages/member.md) draws "My GNL Season" for a member with no player row too. With no player row Home reads no `GET /player-series`.
+
 ## 2026-12-13
 
 * **Add**: a player takes back their own GNL signup with "Withdraw my signup" on Home's season card and on the signup page, after one ask, while the season has not started and no team holds them (`DELETE /events/{event_id}/signups/me`). [Member self-service](pages/member.md).

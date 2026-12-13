@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { withExtras } from './countries.mjs';
 import { seasonAction } from './events.mjs';
-import { COUNTRY_ZONE, battleTagError, isTagError, signupState, signupTitles, startZone } from './signup.mjs';
+import { COUNTRY_ZONE, battleTagError, canWithdrawSignup, isTagError, signupState, signupTitles, startZone } from './signup.mjs';
+
+test('a player withdraws only before the season starts and while no team holds them', () => {
+  const season = { phase: 'open', signed_up: true, team: null };
+  assert.equal(canWithdrawSignup(season), true);
+  assert.equal(canWithdrawSignup({ ...season, signups_open: false }), true);
+  assert.equal(canWithdrawSignup({ ...season, team: { id: 3, name: 'Team A' } }), false);
+  assert.equal(canWithdrawSignup({ ...season, phase: 'commenced' }), false);
+  assert.equal(canWithdrawSignup({ ...season, signed_up: false }), false);
+  assert.equal(canWithdrawSignup(null), false);
+});
 
 const base = createRequire(import.meta.url)('country-code-info/data/countries.json');
 
@@ -67,7 +77,8 @@ test('/signup offers the same action as the home page for every season', () => {
 
 test('only a state that still takes a signup names the season', () => {
   assert.equal(signupTitles('signup', 'GNL S18').card, 'Sign up for GNL S18');
-  assert.equal(signupTitles('request', 'GNL S18').card, 'Sign up for GNL S18');
+  // a closed season's form saves the profile alone, so it offers no signup either
+  assert.equal(signupTitles('request', 'GNL S18').card, 'Your Details');
   assert.equal(signupTitles('joined', 'GNL S18').card, 'Sign up for GNL S18');
   // the over state says the season is over right below the title, so the title must not offer a signup
   assert.equal(signupTitles('over', 'GNL S18').card, 'Your Details');
@@ -77,7 +88,8 @@ test('only a state that still takes a signup names the season', () => {
 
 test('the heading follows the state: a profile-only form is not a signup', () => {
   assert.equal(signupTitles('profile', '').heading, 'Your Profile');
-  for (const state of ['signup', 'request', 'joined', 'over']) {
+  assert.equal(signupTitles('request', 'GNL S18').heading, 'Your Profile');
+  for (const state of ['signup', 'joined', 'over']) {
     assert.equal(signupTitles(state, 'GNL S18').heading, 'Your Signup', state);
   }
 });

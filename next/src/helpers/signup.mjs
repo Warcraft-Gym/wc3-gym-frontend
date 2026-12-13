@@ -69,11 +69,12 @@ export function startZone(browserZone, country) {
   return zone ? { zone, fallback: 'country' } : { zone: 'UTC', fallback: 'utc' };
 }
 
-// The page heading and the card title for a state: only a state that still takes a signup names the season
+// The page heading and the card title for a state: only a state that still takes a signup names the
+// season; a closed season's form saves the profile alone
 export function signupTitles(state, seasonName) {
   return {
-    heading: state === 'profile' ? 'Your Profile' : 'Your Signup',
-    card: seasonName && !['profile', 'over'].includes(state) ? `Sign up for ${seasonName}` : 'Your Details',
+    heading: ['profile', 'request'].includes(state) ? 'Your Profile' : 'Your Signup',
+    card: seasonName && !['profile', 'over', 'request'].includes(state) ? `Sign up for ${seasonName}` : 'Your Details',
   };
 }
 
@@ -87,6 +88,10 @@ export function battleTagError(tag) {
 
 // A refusal the tag field owns: the backend names the battle tag in the sentence it answers
 export const isTagError = (message) => /battle tag/i.test(String(message ?? ''));
+
+// A player takes back their own signup only before the season starts and while no team holds them;
+// `season` is the /me seasons row, which carries the phase, signed_up and the player's team
+export const canWithdrawSignup = (season) => season?.phase === 'open' && !!season.signed_up && !season.team;
 
 // What /signup shows: the home page's action, joined, over, or a profile-only form for a member with no users row
 export function signupState(season, signedUp, hasProfile) {

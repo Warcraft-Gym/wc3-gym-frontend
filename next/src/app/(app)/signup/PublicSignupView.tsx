@@ -19,7 +19,9 @@ import { discordMark } from "@/assets/discordMark.js";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { findCountry } from "@/helpers/countries.js";
 import { raceWrapper } from "@/helpers/races.js";
-import { signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { closedSeasonLine } from "@/helpers/events.mjs";
+import { canWithdrawSignup, signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { WithdrawSignup } from "@/components/WithdrawSignup";
 import { tagName, verifiedMain } from "@/helpers/tags.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { useAuth, useSeason } from "@/stores";
@@ -92,7 +94,7 @@ export function PublicSignupView() {
   const titles = signupTitles(state, seasonName);
   const schedulingEnabled = season?.scheduling_enabled ?? true;
   const entry = me?.user;
-  const submitLabel = editing ? "Save my details" : ({ request: "Ask to join", profile: "Save my profile" }[state] ?? "Complete signup");
+  const submitLabel = editing || state === "request" ? "Save my details" : state === "profile" ? "Save my profile" : "Complete signup";
 
   // A new profile and a season signup need a main tag Battle.net verified; a profile-only save does not
   const linkFirst = !verified && (!me?.user || state === "signup");
@@ -138,7 +140,8 @@ export function PublicSignupView() {
       const created = await fetchWrapper.post(`${backendUrl}/signup`, payload);
 
       // only a season action can be refused; an edit or a profile-only save is saved whatever the season takes
-      if (created?.signup === "closed" && ["signup", "request"].includes(state)) {
+      // a closed season's form saves the details alone, and says only that
+      if (created?.signup === "closed" && state === "signup") {
         setSuccess(true);
         setClosedMessage(created.message);
         return;
@@ -204,10 +207,16 @@ export function PublicSignupView() {
                   <dd>{zoneLabel(entry.timezone) || "—"}</dd>
                 </dl>
               ) : null}
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                <Icon name="mdi-pencil" />
-                Change my details
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Icon name="mdi-pencil" />
+                  Change my details
+                </Button>
+                {/* before the season starts and while no team holds the player, the signup is theirs to take back */}
+                {canWithdrawSignup(mySeasonOf(me)) && selectedSignupSeasonId != null ? (
+                  <WithdrawSignup seasonId={Number(selectedSignupSeasonId)} seasonName={seasonName} />
+                ) : null}
+              </div>
               {schedulingEnabled ? (
                 <Link href="/" className="mt-6 flex items-center gap-3 rounded-lg bg-primary/12 p-4 text-primary-text no-underline">
                   <Icon name="mdi-calendar-check" size={24} />
@@ -224,16 +233,22 @@ export function PublicSignupView() {
 
               {state === "request" ? (
                 <Note type="warning" className="mb-4">
-                  <strong>Signups for {seasonName} are closed.</strong> Your profile still saves, and an admin may add you. There is no guarantee.
+                  {closedSeasonLine(mySeasonOf(me) ?? season ?? { name: seasonName })} Your details below still save.
                 </Note>
               ) : null}
 
+              {/* Battle.net comes first: a season takes only a battle tag it verified */}
               {verified ? null : (
-                <Note className="mb-4">
-                  <p>
-                    {me?.user
-                      ? "Verify your battle tag with Battle.net before you sign up for a season."
-                      : "Your player name and battle tag come from your Battle.net account. Sign in with Battle.net to prove the account is yours; you come back to this form."}
+                <Note type={linkFirst ? "warning" : "info"} className="mb-4">
+                  <p className="font-medium">
+                    {!me?.user ? "Step 1: verify your battle tag with Battle.net" : linkFirst ? "Verify your battle tag with Battle.net to sign up" : "Verify your battle tag with Battle.net"}
+                  </p>
+                  <p className="mt-1">
+                    {!me?.user
+                      ? "GNL takes only players whose battle tag Battle.net has verified, and your player name and battle tag come from that account. Sign in with Battle.net; you come back to this form with both filled in, then finish your signup."
+                      : linkFirst
+                        ? "GNL takes only players whose battle tag Battle.net has verified. Sign in with Battle.net; you come back to this form and finish your signup."
+                        : "A season signup needs a battle tag Battle.net has verified. Verify now and you are ready when signups open."}
                   </p>
                   <div className="mt-2">
                     <BnetVerifyButton onError={setBnetError} />
@@ -299,9 +314,11 @@ export function PublicSignupView() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Button type="submit" disabled={submitting || success || linkFirst || bnet.busy}>
-                    <Icon name={state === "request" ? "mdi-account-question" : "mdi-check"} />
+                    <Icon name={state === "request" ? "mdi-content-save" : "mdi-check"} />
                     {submitLabel}
                   </Button>
+                  {/* the disabled button says why: Battle.net comes first */}
+                  {linkFirst ? <span className="text-sm text-muted-foreground">Verify with Battle.net first.</span> : null}
                   {editing ? (
                     <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
                       Cancel

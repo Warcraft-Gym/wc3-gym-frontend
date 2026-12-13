@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actOnEvent, blocksHint, cardButton, checkInFor, eventActionButton, leaveWord, hideResultsStored, seasonAction, storeHideResults } from './events.mjs';
+import { actOnEvent, blocksHint, cardButton, checkInFor, closedSeasonLine, eventActionButton, leaveWord, hideResultsStored, seasonAction, storeHideResults } from './events.mjs';
+
+test('a season that takes no signup says whether it is being prepared or under way', () => {
+  assert.equal(closedSeasonLine({ name: 'S20', phase: 'open', signups_open: false }), 'S20 is being prepared. Signups are not open yet; you can sign up here once they open.');
+  for (const phase of ['commenced', 'overdue']) {
+    assert.equal(closedSeasonLine({ name: 'S20', phase }), 'S20 has started and takes no more signups. To join late, ask an admin on Discord.');
+  }
+});
 
 // one row of GET /me/events; the caller's own state rides on it
 const row = (over) => ({

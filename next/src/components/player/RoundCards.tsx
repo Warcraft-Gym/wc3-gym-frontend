@@ -79,7 +79,7 @@ export function RoundCards({
   // The round's own clock beside the reader's; an event with no zone ends its rounds at 00:00 UTC
   const endLine = (card: Row) => roundEndLine(card.endsAt, zone, viewerZone());
 
-  // The answer, as one chip; a derived "Out (blocked times)" opens the blocked times that made it
+  // The answer, as one chip; a derived "Out (play times)" opens the play times that made it
   const stateChip = (card: Row) => {
     const text: string = roundStateChip(card, asks);
     // An answer keeps the colour and icon the captain grid gives it; a pairing state chip stays neutral
@@ -91,9 +91,9 @@ export function RoundCards({
         {text}
       </Badge>
     );
-    // only the player's own page asks, and its blocked times open in the dialog over it
+    // only the player's own page asks, and its play times open in the dialog over it
     return card.blocked && !card.pending && asks
-      ? <button type="button" className="cursor-pointer" title="Blocked times cover this round" onClick={openBlockedTimes}>{badge}</button>
+      ? <button type="button" className="cursor-pointer" title="None of your play times fall in this round" onClick={openBlockedTimes}>{badge}</button>
       : badge;
   };
 
@@ -177,12 +177,12 @@ export function RoundCards({
         // the check-in belongs to the player himself; a visitor reads the state
         <div className="mt-2 flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            {stateChip(card)}
+            {/* while the round takes his answer the dropdown shows its state, so it stands in the chip's place */}
+            {asks && card.takes ? question?.(card) : stateChip(card)}
             {asks && !card.pending && card.setBy && card.setById !== player.id ? (
               <span className={CAPTION}>set by {card.setBy}</span>
             ) : null}
           </div>
-          {asks && card.takes ? question?.(card) : null}
           {asks && card.takes && checkinLine(card) ? <div className={CAPTION}>{checkinLine(card)}</div> : null}
         </div>
       )}

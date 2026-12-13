@@ -4,7 +4,7 @@ title: A member's GNL season
 description: One GNL season from the admin's wizard to the public standings, with who acts on each step, on which page, in which order, and the route each step writes.
 resource: ../../../next/src/app/(app)/seasons/SeasonsView.tsx
 tags: [pages, events, series, teams]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-04T13:23:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T10:45:00Z }
 sources:
   - id: gnl-season
     resource: ../pages/gnl-season.md
@@ -37,7 +37,7 @@ This flow follows one GNL season from the season wizard to the public standings.
 | 3. Sign up for the season | member | `/signup` | `POST /signup` | [Member self-service](../pages/member.md) |
 | 4. Draft the teams, one pick set at a time | admin; a captain reads | `/seasons/:id/assign` | `POST /events/{id}/teams/{team_id}/players` | [The GNL season](../pages/gnl-season.md) |
 | 5. Set the fixtures: the wizard's random draw or "Add match" | admin | `/seasons`, `/seasons/:id` | `POST /matches` | [The GNL season](../pages/gnl-season.md) |
-| 6. Answer the round, "Available" or "Out", and set the blocked times once | member | `/`, My Season, and the blocked-times dialog | `PUT /player-availability`, `/player-blocks...` | [Member self-service](../pages/member.md) |
+| 6. Answer the round in its dropdown, "Available", "Out" or "No answer", and set the play times once | member | `/`, My Season, and the play-times dialog | `PUT /player-availability`, `/player-blocks...` | [Member self-service](../pages/member.md) |
 | 7. Plan the round: who plays, the MMR range, and the selected matchups moved into the shared draft | captain of either team, or an admin | `/match/:id`, Plan round tab | `PUT /events/{event_id}/teams/{team_id}/availability` for an own player's answer, `POST /draft-series` | [Fixtures and series](../pages/fixtures-and-series.md) |
 | 8. Publish the ticked pairings, up to the round's series | captain of either team, or an admin | `/match/:id`, Plan round tab, Draft step | `POST /draft-series/{id}/promote` | [Fixtures and series](../pages/fixtures-and-series.md) |
 | 9. Book a time in the schedule dialog | either side | the action bar on `/`, the player page or `/series/:id` | `PUT /player-series/{id}` with `date_time` | [Fixtures and series](../pages/fixtures-and-series.md) |

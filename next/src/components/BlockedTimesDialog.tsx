@@ -18,7 +18,7 @@ const patchUser = (part: Record<string, unknown>) => {
 };
 
 /** Everything a player answers about time, in the one dialog the app shell holds for every page: the
- *  zone his hours are read in, and the hours he cannot play. It opens over the page he is on, so he is
+ *  zone his hours are read in, and the hours he can play. It opens over the page he is on, so he is
  *  back where he was when it closes. Full screen on a phone. */
 export function BlockedTimesDialog() {
   const { open } = useBlockedTimes();
@@ -72,13 +72,16 @@ export function BlockedTimesDialog() {
     <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
       <DialogContent showCloseButton={false} size="md" className="gap-0 p-0">
         <DialogTitle className="flex items-center gap-2 banner bg-banner px-4 py-3 text-primary">
-          <Icon name="mdi-calendar-remove" />
-          Blocked times
+          <Icon name="mdi-calendar-clock" />
+          Play times
         </DialogTitle>
         <div className="flex flex-col gap-4 p-4">
-          <p className="text-sm text-muted-foreground">The hours you cannot play. Open hours are a starting point, not a promise: agree the time with your opponent.</p>
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            <p>When can you usually play? Your opponent and your captain see these hours when they pick a time.</p>
+            <p>They are a guide, not a promise. If your hours and your opponent&apos;s don&apos;t meet, message your opponent and agree on another time.</p>
+          </div>
           <StatusAlert modelValue={zoneError} onClose={() => setZoneError(null)} className="mb-0" />
-          <Field label="Times are in" htmlFor="blocked-times-zone" hint={profileZone ? undefined : "Saved with your first block."} className="max-w-96">
+          <Field label="Times are in" htmlFor="blocked-times-zone" hint={profileZone ? undefined : "Saved with your first play time."} className="max-w-96">
             <Combobox id="blocked-times-zone" items={zones} value={zone} placeholder={browserZone} disabled={savingZone} onChange={saveZone} className={zone ? undefined : "text-muted-foreground"} />
           </Field>
           {/* mounted only while the dialog is open, so its read waits for the player to ask */}

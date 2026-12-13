@@ -1,7 +1,7 @@
 ---
 type: Domain Concept
 title: Shared components
-description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the blocked-times dialog lives, how a page sends a player to Battle.net and back, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
+description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the play-times dialog lives, how a page sends a player to Battle.net and back, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
 resource: ../../../DESIGN.md
 tags: [components, design]
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
@@ -95,7 +95,11 @@ One bar carries the steps of a series. A step not taken yet reads "Schedule", "V
 
 # BlockedTimesDialog
 
-The hours a player cannot play are set in one dialog, which the app shell holds once for every page. Home's My Season, the owner's player page and the account menu open it through `openBlockedTimes()` in `next/src/stores/blocked-times.ts`, and it closes back onto the page it opened over, so no page of its own needs a way back. It holds the timezone field and `BlockedTimesEditor`, which reads the blocks only while the dialog is open. A save moves a count in the same store when the dialog closes, and Home and the player page read their rounds again, so a derived "Out (blocked times)" follows the new blocks. On a phone the dialog fills the screen.
+The hours a player can play are set in one dialog, which the app shell holds once for every page. Home's My Season, the owner's player page and the account menu open it through `openBlockedTimes()` in `next/src/stores/blocked-times.ts`, and it closes back onto the page it opened over, so no page of its own needs a way back. It holds the timezone field and `BlockedTimesEditor`, which reads the blocks only while the dialog is open, shows them as the play times they leave open (`playRows` in `next/src/helpers/blocks.mjs`) and writes a saved week back as the blocks outside them (`blocksOf`). A save moves a count in the same store when the dialog closes, and Home and the player page read their rounds again, so a derived "Out (play times)" follows the new blocks. On a phone the dialog fills the screen.
+
+# RoundAnswer
+
+A round's answer is one dropdown that shows only the state the round holds: "Available", "Out", "No answer", or "Out (play times)" for an out derived from the play times (`answerState` in `next/src/helpers/rounds.mjs`). It offers "Available", "Out" and "No answer", and a pick writes that answer, so no answer sits beside the others in a colour of its own. Home's My Season and the owner's round cards both draw it, and it stays inert while the answer is read or saved.
 
 # BnetVerify
 

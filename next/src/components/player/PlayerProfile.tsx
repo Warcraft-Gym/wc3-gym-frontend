@@ -13,13 +13,14 @@ import { RoundCards } from "@/components/player/RoundCards";
 import { ScheduleDialog, type ScheduleDialogHandle } from "@/components/player/ScheduleDialog";
 import { SitOutRestDialog } from "@/components/player/SitOutRestDialog";
 import { ReportResultDialog, type ReportResultDialogHandle } from "@/components/ReportResultDialog";
+import { RoundAnswer } from "@/components/RoundAnswer";
 import { SeriesActionBar } from "@/components/SeriesActionBar";
 import { StatusAlert } from "@/components/StatusAlert";
 import { usePanelLinks } from "@/hooks/player-panel";
 import { useAuth, useAvailabilityStore, useBlockedTimes, useEventStore, usePlayerStore, useSeason } from "@/stores";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { myNight, myRaces } from "@/helpers/koth.mjs";
-import { nextAnswer, roundCards, sitOutUndo, waitingLines } from "@/helpers/rounds.mjs";
+import { roundCards, sitOutUndo, waitingLines } from "@/helpers/rounds.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -178,19 +179,17 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
   const [savingWeek, setSavingWeek] = useState<string | null>(null);
   // The rounds the last bulk sit-out changed, with the answer each held before it, and the count the ask named
   const [undo, setUndo] = useState<{ seasonId: number | string; rounds: Row[]; count: number } | null>(null);
-  const rowOfWeek = (seasonId: number | string, week: number) => answersOf(seasonId)?.find((row) => row.playday === week);
 
-  // a second click on the state already set clears the week back to no answer
-  const setWeek = async (seasonId: number | string, week: number, want: boolean) => {
+  // the answer picked for one week; no answer clears it
+  const setWeek = async (seasonId: number | string, week: number, available: boolean | null) => {
     setSavingWeek(weekKey(seasonId, week));
     setErrorMessage(null);
     setUndo(null); // a hand-written answer is newer than the bulk write, so the way back closes
     try {
-      const available = rowOfWeek(seasonId, week)?.available ?? null;
       const rows = await availabilityStore.setPlayerAvailability({
         season_id: Number(seasonId),
         playday: week,
-        available: nextAnswer(available, want),
+        available,
       });
       setSeasonData((was) => ({ ...was, [seasonId]: { ...was[seasonId], availability: rows } }));
     } catch (error) {
@@ -372,32 +371,13 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
                       />
                   ) : undefined}
                   question={owner ? (card) => (
-                    // A pending card has not read its answer, so both buttons stay inert and keep their size
-                    <div className="flex gap-2">
-                      <Button
-                        className={card.answer === true ? "bg-success text-on-success" : "text-success"}
-                        variant={card.answer === true ? "default" : "outline"}
-                        aria-busy={card.pending}
-                        disabled={card.pending || savingWeek !== null}
-                        onClick={() => setWeek(row.season.id, card.playday, true)}
-                      >
-                        {savingWeek === weekKey(row.season.id, card.playday) ? <Icon name="mdi-loading mdi-spin" /> : null}
-                        Check in
-                      </Button>
-                      {/* Blocked times already answer the round, so it offers the way back in only */}
-                      {card.blocked ? null : (
-                        <Button
-                          className={card.answer === false ? "bg-error text-on-error" : "text-error"}
-                          variant={card.answer === false ? "default" : "outline"}
-                          aria-busy={card.pending}
-                          disabled={card.pending || savingWeek !== null}
-                          onClick={() => setWeek(row.season.id, card.playday, false)}
-                        >
-                          {savingWeek === weekKey(row.season.id, card.playday) ? <Icon name="mdi-loading mdi-spin" /> : null}
-                          Sit out
-                        </Button>
-                      )}
-                    </div>
+                    // A pending card has not read its answer, so the dropdown stays inert
+                    <RoundAnswer
+                      card={card}
+                      saving={savingWeek === weekKey(row.season.id, card.playday)}
+                      disabled={savingWeek !== null}
+                      onAnswer={(available) => setWeek(row.season.id, card.playday, available)}
+                    />
                   ) : undefined}
                 />
                 </>

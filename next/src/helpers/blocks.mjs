@@ -1,5 +1,5 @@
-// A player's soft blocks: the weekday bits the backend stores, the lines that
-// read them back, and the free time two players of a series share.
+// A player's soft blocks: the weekday bits the backend stores, the play times the
+// page asks for in their place, and the free time two players of a series share.
 import { dayDate, dayIso } from './date-input.mjs';
 import { roundLabel } from './rounds.mjs';
 import { viewerZone } from './timezone.mjs';
@@ -33,12 +33,9 @@ export const dayLabel = (bits) => {
 export const zoneBody = (profileZone, browserZone = viewerZone()) => (profileZone ? null : { timezone: browserZone });
 
 // A backend row as the editor's fields, and back. The editor adds its own `key`.
-const hhmm = (value) => String(value ?? '').slice(0, 5);
 const isoDay = (date) => dayIso(date) || null;
 
-export const blockFields = (row) => ({ id: row?.id ?? null, label: row?.label ?? '', days: daysOf(row?.weekdays), start: hhmm(row?.start_local), end: hhmm(row?.end_local) });
 export const busyFields = (row) => ({ id: row?.id ?? null, label: row?.label ?? '', first: dayDate(row?.first_day), last: dayDate(row?.last_day) });
-export const asBlock = (row) => ({ label: row.label || null, weekdays: bitsOf(row.days), start_local: row.start, end_local: row.end });
 export const asBusy = (row) => ({ label: row.label || null, first_day: isoDay(row.first), last_day: isoDay(row.last) });
 
 // A row remembers what the backend holds, so an untouched row shows no Save
@@ -53,19 +50,17 @@ const minutes = (value) => {
 
 const clock = (mins) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
-// An end at or before the start runs past midnight into the next day
-export const pastMidnight = (block) => minutes(block?.end_local) <= minutes(block?.start_local);
-
-// "Mon–Fri 09:00–17:00", or "Sat 22:00–02:00 (next day)"
-export const blockLine = (block) => {
-  const hours = `${clock(minutes(block?.start_local))}–${clock(minutes(block?.end_local))}`;
-  return [dayLabel(block?.weekdays), hours, pastMidnight(block) ? '(next day)' : '']
-    .filter(Boolean)
-    .join(' ');
-};
-
 // A run of whole days reads like a round window: "13 to 19 Sep", "28 Sep to 4 Oct", "13 Sep"
 export const busyLine = (row) => roundLabel({ start_date: row?.first_day, end_date: row?.last_day });
+
+// "Mon–Fri 19:00–23:00", "Sat 20:00–02:00 (next day)", "Sun all day". An end at or before the start
+// runs into the next day, so an end at midnight reads 24:00 and equal times are 24 hours.
+export const playLine = (row) => {
+  const from = minutes(row?.start);
+  const to = minutes(row?.end);
+  const hours = from === 0 && to === 0 ? 'all day' : `${clock(from)}–${to === 0 ? '24:00' : clock(to)}${to && to <= from ? ' (next day)' : ''}`;
+  return `${dayLabel(bitsOf(row?.days))} ${hours}`;
+};
 
 // Merge overlapping spans and answer what is left of the day
 const freeOf = (spans) => {
@@ -101,6 +96,57 @@ export const weekFree = (blocks = []) => DAY_NAMES.map((name, index) => {
   const free = freeOf(spans);
   return { day, name, free, line: line(free) };
 });
+
+// Rows of `[from, to]` minute spans keyed by span, each holding the days that share it
+const grouped = (week, make) => {
+  const rows = new Map();
+  week.forEach((spans, index) => {
+    for (const [from, to] of spans) {
+      const key = `${from}-${to}`;
+      if (!rows.has(key)) rows.set(key, make(from, to));
+      rows.get(key).days.push(index + 1);
+    }
+  });
+  return [...rows.values()];
+};
+
+// The stored blocks as the play times they leave open, one row per span the days share. A span to
+// midnight joins the next day's span from midnight, Sunday into Monday, so 20:00–02:00 stays one row.
+// No blocks is no play time entered, which reads as open.
+export const playRows = (blocks = []) => {
+  if (!blocks.length) return [];
+  const week = weekFree(blocks).map((day) => day.free.map((span) => [...span]));
+  week.forEach((spans, index) => {
+    const last = spans.at(-1);
+    const next = week[(index + 1) % 7];
+    if (!last || last[1] !== DAY || last[0] === 0 || next[0]?.[0] !== 0 || next[0][1] === DAY) return;
+    last[1] = DAY + next[0][1];
+    next.shift();
+  });
+  return grouped(week, (from, to) => ({ days: [], start: clock(from), end: clock(to % DAY) }));
+};
+
+// Play times as the blocks the backend stores: what each day leaves outside them. A whole blocked
+// day is two blocks, because a block cannot end where it starts. No play time stores no block.
+export const blocksOf = (rows = []) => {
+  if (!rows.length) return [];
+  const open = DAY_NAMES.map(() => []);
+  for (const row of rows) {
+    const from = minutes(row.start);
+    const to = minutes(row.end) <= from ? minutes(row.end) + DAY : minutes(row.end);
+    for (const day of row.days) {
+      open[day - 1].push([from, Math.min(to, DAY)]);
+      if (to > DAY) open[day % 7].push([0, to - DAY]);
+    }
+  }
+  const blocked = open.map((spans) => freeOf(spans).flatMap(([from, to]) => (from === 0 && to === DAY ? [[0, DAY / 2], [DAY / 2, DAY]] : [[from, to]])));
+  return grouped(blocked, (from, to) => ({ days: [], start: clock(from), end: clock(to % DAY) })).map((row) => ({
+    label: null,
+    weekdays: bitsOf(row.days),
+    start_local: row.start,
+    end_local: row.end,
+  }));
+};
 
 // "14 h in common this round"; under an hour counts in minutes
 export const commonHours = (hours) => {

@@ -154,12 +154,17 @@ export function ScheduleDialog({
     at ? players.filter((one) => isBlocked(at, one.spans)).map(nameOf).join(" and ") : "";
   // Whose blocked hour the pick sits in, read once for the warning under the grid
   const pickedWhose = whoseHour(chosen);
+  // With no hour in common a player messages the other; a captain or an admin reads it about both
+  const opponent = players.some((one) => one.you) ? players.find((one) => !one.you) : null;
+  const noOverlap = opponent
+    ? `Your play times don't meet in this round. Message ${nameOf(opponent)} and agree on a time outside them, then book it here.`
+    : "The players' times don't meet in this round. They can agree on a time outside them, and it can still be booked here.";
 
   const cellTitle = (at: DateTime) => {
     const mine = `${at.setZone(viewer).toFormat("ccc d LLL, HH:mm")} ${viewer}`;
     const other = otherZone ? `, ${at.setZone(otherZone).toFormat("ccc d LLL, HH:mm")} ${otherZone}` : "";
     const whose = whoseHour(at);
-    return `${mine}${other}${whose ? `, blocked for ${whose}` : isBlocked(at, blocked) ? ", inside a blocked hour" : ""}`;
+    return `${mine}${other}${whose ? `, outside the play times of ${whose}` : isBlocked(at, blocked) ? ", outside someone's play times" : ""}`;
   };
 
   // Arrow keys stay inside one day, which the grid draws as one row or one column
@@ -223,11 +228,11 @@ export function ScheduleDialog({
         players.map((one, side) => (
           <span key={one.player?.id ?? side} className="inline-flex items-center gap-1.5">
             <i className={cn(SWATCH, "relative bg-surface-light")}><span className={sideMark(side)} /></i>
-            {one.you ? "You are blocked" : `${nameOf(one)} is blocked`}
+            {one.you ? "Outside your play times" : `Outside ${nameOf(one)}'s play times`}
           </span>
         ))
       ) : (
-        <span className="inline-flex items-center gap-1.5"><i className={cn(SWATCH, "bg-surface-light")} />One of you is blocked</span>
+        <span className="inline-flex items-center gap-1.5"><i className={cn(SWATCH, "bg-surface-light")} />Outside someone&apos;s play times</span>
       )}
       <span className="inline-flex items-center gap-1.5">
         <i className="relative h-3 w-4"><span className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-primary" /><span className="absolute left-0 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-primary" /></i>
@@ -444,6 +449,15 @@ export function ScheduleDialog({
                       </ToggleGroup>
                     ) : null}
                   </div>
+                  {/* the hours are a guide: with none in common the players agree on a time outside them */}
+                  {freeTime.hours ? (
+                    <span className={CAPTION}>The hours are a guide: you can book any time you both agree on.</span>
+                  ) : (
+                    <div className={cn("flex items-start gap-2 rounded px-3 py-2 text-sm", toneClass("info"))}>
+                      <Icon name="mdi-message-text-outline" />
+                      <span>{noOverlap}</span>
+                    </div>
+                  )}
                   <Button variant="outline" aria-expanded={gridOpen} className="h-auto w-full justify-between px-3 py-2" onClick={() => setGridOpen(!gridOpen)}>
                     <span className="flex items-center gap-2">
                       <Icon name="mdi-calendar-search" />
@@ -466,8 +480,8 @@ export function ScheduleDialog({
                 <div className={cn("flex items-start gap-2 rounded px-3 py-2 text-sm", toneClass("warning"))}>
                   <Icon name="mdi-alert-outline" />
                   <span>
-                    {pickedWhose ? `This time is blocked for ${pickedWhose}.` : "This time is inside a blocked hour."} You can still book
-                    it when you both agree.
+                    {pickedWhose ? `This time is outside the play times of ${pickedWhose}.` : "This time is outside someone's play times."} You can
+                    still book it when you both agree.
                   </span>
                 </div>
               ) : null}

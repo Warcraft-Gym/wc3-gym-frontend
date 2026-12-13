@@ -15,7 +15,7 @@ import { NextMatches } from "@/components/home/SeriesPanels";
 import { UpcomingEvents } from "@/components/home/UpcomingEvents";
 import { creationOpen, fantasyState, openBets } from "@/helpers/fantasy-panel.mjs";
 import { PANEL_ORDER, myEventCards, seasonFixtures, upcomingEvents } from "@/helpers/home-hub.mjs";
-import { nextAnswer, sitOutUndo } from "@/helpers/rounds.mjs";
+import { sitOutUndo } from "@/helpers/rounds.mjs";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { useAuth, useAvailabilityStore, useBlockedTimes, useConfigStore, useEventStore, useFantasyStore, useSeason, useSeriesStore } from "@/stores";
 
@@ -95,15 +95,14 @@ export function HomeView() {
     setGames(await fetchWrapper.get(`${backendUrl}/player-series?season_id=${seasonId}`).catch(() => null));
   };
 
-  // One round's answer: the state pressed, or none when he pressed the one it holds
-  const answerRound = async (playday: number, want: boolean) => {
+  // One round's answer, as the dropdown picked it; no answer clears it
+  const answerRound = async (playday: number, available: boolean | null) => {
     if (!currentId) return;
     setSavingRound(playday);
     setErrorMessage(null);
     setUndo(null); // a hand-written answer is newer than the bulk write, so the way back closes
     try {
-      const held = (games?.availability ?? []).find((row: Row) => row.playday === playday)?.available ?? null;
-      const rows = await availabilityStore.setPlayerAvailability({ season_id: Number(currentId), playday, available: nextAnswer(held, want) });
+      const rows = await availabilityStore.setPlayerAvailability({ season_id: Number(currentId), playday, available });
       setGames((was) => (was ? { ...was, availability: rows } : was));
     } catch (error) {
       setErrorMessage((error as Error).message || "Your answer could not be saved.");

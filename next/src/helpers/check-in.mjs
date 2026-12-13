@@ -1,10 +1,10 @@
-// A `blocked_out` row is derived from the blocked times and never stored, so no screen offers it as a value
+// A `blocked_out` row is derived from the play times and never stored, so no screen offers it as a value
 
 const NO_ANSWER = { title: 'No answer', short: 'No answer', color: null, icon: 'mdi-clock-outline', derived: false };
 
 // `row` is the answer of that player and round, or undefined where none was read
 export const checkInStatus = (row) => {
-  if (row?.blocked_out) return { title: 'Out (blocked times)', short: 'Out', color: 'error', icon: 'mdi-calendar-remove', derived: true, hint: 'Blocked times cover this round' };
+  if (row?.blocked_out) return { title: 'Out (play times)', short: 'Out', color: 'error', icon: 'mdi-calendar-clock', derived: true, hint: 'None of the play times fall in this round' };
   if (row?.available === true) return { title: 'Checked in', short: 'In', color: 'success', icon: 'mdi-check', derived: false };
   if (row?.available === false) return { title: 'Out', short: 'Out', color: 'error', icon: 'mdi-close', derived: false };
   return NO_ANSWER;

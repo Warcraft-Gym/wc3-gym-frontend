@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { withExtras } from './countries.mjs';
 import { seasonAction } from './events.mjs';
-import { COUNTRY_ZONE, battleTagError, isTagError, signupState, signupTitles, startZone } from './signup.mjs';
+import { COUNTRY_ZONE, battleTagError, canWithdrawSignup, isTagError, signupState, signupTitles, startZone } from './signup.mjs';
+
+test('a player withdraws only before the season starts and while no team holds them', () => {
+  const season = { phase: 'open', signed_up: true, team: null };
+  assert.equal(canWithdrawSignup(season), true);
+  assert.equal(canWithdrawSignup({ ...season, signups_open: false }), true);
+  assert.equal(canWithdrawSignup({ ...season, team: { id: 3, name: 'Team A' } }), false);
+  assert.equal(canWithdrawSignup({ ...season, phase: 'commenced' }), false);
+  assert.equal(canWithdrawSignup({ ...season, signed_up: false }), false);
+  assert.equal(canWithdrawSignup(null), false);
+});
 
 const base = createRequire(import.meta.url)('country-code-info/data/countries.json');
 

@@ -12,6 +12,8 @@ import { HomePanel, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { SitOutRestDialog } from "@/components/player/SitOutRestDialog";
 import { dateRange } from "@/helpers/event-labels.mjs";
 import { SUPERADMIN_SIGNUP_NOTE, closedSeasonLine, seasonAction } from "@/helpers/events.mjs";
+import { canWithdrawSignup } from "@/helpers/signup.mjs";
+import { WithdrawSignup } from "@/components/WithdrawSignup";
 import { homeRounds, ownScore, seasonState, teamMatch } from "@/helpers/home-hub.mjs";
 import { checkinLine, roundCards, roundEndLine, roundStateChip } from "@/helpers/rounds.mjs";
 import { local } from "@/helpers/schedule.mjs";
@@ -336,7 +338,13 @@ export function MySeason({
         </>
       ) : (
         <>
-          {state === "waiting" ? <p className="text-sm">You are signed up. The draft places you in a team before round 1.</p> : null}
+          {state === "waiting" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="min-w-0 flex-[1_1_200px] text-sm">You are signed up. The draft places you in a team before round 1.</p>
+              {/* before the season starts and while no team holds the player, the signup is theirs to take back */}
+              {canWithdrawSignup(entry) && season.id != null ? <WithdrawSignup seasonId={Number(season.id)} seasonName={season.name} /> : null}
+            </div>
+          ) : null}
           {roundList}
           {!cards.length && !fixtures.length && state === "playing" ? <p className="text-sm">The rounds of {season.name} are not set yet.</p> : null}
           {asks ? (

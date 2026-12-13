@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+* **Add**: a player takes back their own GNL signup with "Withdraw my signup" on Home's season card and on the signup page, after one ask, while the season has not started and no team holds them (`DELETE /events/{event_id}/signups/me`). [Member self-service](pages/member.md).
 * **Update**: a GNL season that takes no signup says why in one line on Home and on the signup page, with nothing to press: before it starts it is being prepared and the signup opens on the same card, and once it has started a late player asks an admin on Discord. "Ask to join" is gone; the closed form's "Save my details" saves the profile alone. Home's signup card and the signup page say that a season takes only a battle tag Battle.net verified, and the signup page puts that step first. [Member self-service](pages/member.md).
 
 ## 2026-12-11

@@ -105,6 +105,10 @@ const members = ({ seasons, current_season, selectedSeasonId }: SeasonState) => 
     async addUserSignup(season_id: number, user_ids: number[], race: string) {
       return await fetchWrapper.post(`${backendUrl}/events/${season_id}/signups`, { user_ids, race });
     },
+    // The player's own signup, taken back while the season has not started and no team holds them
+    async withdrawOwnSignup(season_id: number) {
+      return await fetchWrapper.delete(`${backendUrl}/events/${season_id}/signups/me`);
+    },
     async removeUserSignup(season_id: number, user_ids: number[]) {
       return await fetchWrapper.delete(`${backendUrl}/events/${season_id}/signups`, { user_ids });
     },

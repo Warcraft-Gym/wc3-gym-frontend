@@ -20,7 +20,8 @@ import { backendUrl, fetchWrapper } from "@/helpers";
 import { findCountry } from "@/helpers/countries.js";
 import { raceWrapper } from "@/helpers/races.js";
 import { closedSeasonLine } from "@/helpers/events.mjs";
-import { signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { canWithdrawSignup, signupState, signupTitles, startZone } from "@/helpers/signup.mjs";
+import { WithdrawSignup } from "@/components/WithdrawSignup";
 import { tagName, verifiedMain } from "@/helpers/tags.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { useAuth, useSeason } from "@/stores";
@@ -206,10 +207,16 @@ export function PublicSignupView() {
                   <dd>{zoneLabel(entry.timezone) || "—"}</dd>
                 </dl>
               ) : null}
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                <Icon name="mdi-pencil" />
-                Change my details
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="outline" onClick={() => setEditing(true)}>
+                  <Icon name="mdi-pencil" />
+                  Change my details
+                </Button>
+                {/* before the season starts and while no team holds the player, the signup is theirs to take back */}
+                {canWithdrawSignup(mySeasonOf(me)) && selectedSignupSeasonId != null ? (
+                  <WithdrawSignup seasonId={Number(selectedSignupSeasonId)} seasonName={seasonName} />
+                ) : null}
+              </div>
               {schedulingEnabled ? (
                 <Link href="/" className="mt-6 flex items-center gap-3 rounded-lg bg-primary/12 p-4 text-primary-text no-underline">
                   <Icon name="mdi-calendar-check" size={24} />

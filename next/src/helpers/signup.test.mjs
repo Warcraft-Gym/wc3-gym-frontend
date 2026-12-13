@@ -67,7 +67,8 @@ test('/signup offers the same action as the home page for every season', () => {
 
 test('only a state that still takes a signup names the season', () => {
   assert.equal(signupTitles('signup', 'GNL S18').card, 'Sign up for GNL S18');
-  assert.equal(signupTitles('request', 'GNL S18').card, 'Sign up for GNL S18');
+  // a closed season's form saves the profile alone, so it offers no signup either
+  assert.equal(signupTitles('request', 'GNL S18').card, 'Your Details');
   assert.equal(signupTitles('joined', 'GNL S18').card, 'Sign up for GNL S18');
   // the over state says the season is over right below the title, so the title must not offer a signup
   assert.equal(signupTitles('over', 'GNL S18').card, 'Your Details');
@@ -77,7 +78,8 @@ test('only a state that still takes a signup names the season', () => {
 
 test('the heading follows the state: a profile-only form is not a signup', () => {
   assert.equal(signupTitles('profile', '').heading, 'Your Profile');
-  for (const state of ['signup', 'request', 'joined', 'over']) {
+  assert.equal(signupTitles('request', 'GNL S18').heading, 'Your Profile');
+  for (const state of ['signup', 'joined', 'over']) {
     assert.equal(signupTitles(state, 'GNL S18').heading, 'Your Signup', state);
   }
 });

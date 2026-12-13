@@ -4,6 +4,13 @@ export function seasonAction(season) {
   return action === 'signup' && season.signups_open === false ? 'request' : action;
 }
 
+// What a season that takes no signup says to a player who is not in it. Before it starts it is being
+// prepared, and the signup opens on the same card; once under way only an admin adds a player.
+export const closedSeasonLine = (season) =>
+  season?.phase === 'open'
+    ? `${season.name} is being prepared. Signups are not open yet; you can sign up here once they open.`
+    : `${season?.name} has started and takes no more signups. To join late, ask an admin on Discord.`;
+
 // Why My Season offers the token admin no sign up: it holds no Discord account
 export const SUPERADMIN_SIGNUP_NOTE = 'The admin token has no player account, so it cannot sign up. Sign in as a player to sign up.';
 

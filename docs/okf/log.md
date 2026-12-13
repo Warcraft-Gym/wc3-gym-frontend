@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-13
+
+* **Update**: a GNL season that takes no signup says why in one line on Home and on the signup page, with nothing to press: before it starts it is being prepared and the signup opens on the same card, and once it has started a late player asks an admin on Discord. "Ask to join" is gone; the closed form's "Save my details" saves the profile alone. Home's signup card and the signup page say that a season takes only a battle tag Battle.net verified, and the signup page puts that step first. [Member self-service](pages/member.md).
+
 ## 2026-12-11
 
 * **Fix**: a season save sends no cup settings. The season read carries a cup's stages, custom game and points table, which the backend refuses on a GNL season even unchanged, so the season wizard and the maps page failed to save; `seasonWrite` in `next/src/helpers/season-wizard.mjs` leaves them out. [GNL season](pages/gnl-season.md).

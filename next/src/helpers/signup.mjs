@@ -69,11 +69,12 @@ export function startZone(browserZone, country) {
   return zone ? { zone, fallback: 'country' } : { zone: 'UTC', fallback: 'utc' };
 }
 
-// The page heading and the card title for a state: only a state that still takes a signup names the season
+// The page heading and the card title for a state: only a state that still takes a signup names the
+// season; a closed season's form saves the profile alone
 export function signupTitles(state, seasonName) {
   return {
-    heading: state === 'profile' ? 'Your Profile' : 'Your Signup',
-    card: seasonName && !['profile', 'over'].includes(state) ? `Sign up for ${seasonName}` : 'Your Details',
+    heading: ['profile', 'request'].includes(state) ? 'Your Profile' : 'Your Signup',
+    card: seasonName && !['profile', 'over', 'request'].includes(state) ? `Sign up for ${seasonName}` : 'Your Details',
   };
 }
 

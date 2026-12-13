@@ -11,7 +11,7 @@ import { TeamName } from "@/components/TeamName";
 import { HomePanel, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { SitOutRestDialog } from "@/components/player/SitOutRestDialog";
 import { dateRange } from "@/helpers/event-labels.mjs";
-import { SUPERADMIN_SIGNUP_NOTE, seasonAction } from "@/helpers/events.mjs";
+import { SUPERADMIN_SIGNUP_NOTE, closedSeasonLine, seasonAction } from "@/helpers/events.mjs";
 import { homeRounds, ownScore, seasonState, teamMatch } from "@/helpers/home-hub.mjs";
 import { checkinLine, roundCards, roundEndLine, roundStateChip } from "@/helpers/rounds.mjs";
 import { local } from "@/helpers/schedule.mjs";
@@ -19,7 +19,8 @@ import { seasonSlug } from "@/helpers/season-slug.mjs";
 import { teamLabel } from "@/helpers/teams.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { cn } from "@/lib/utils";
-import { openBlockedTimes } from "@/stores";
+import { openBlockedTimes, useAuth } from "@/stores";
+import { needsBnet } from "@/helpers/tags.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
@@ -188,6 +189,7 @@ export function MySeason({
   onReport: (series: Row) => void;
   superadmin?: boolean; // the admin token, which holds no player account and cannot sign up
 }) {
+  const { me } = useAuth();
   const state = seasonState(entry);
   const asks = season?.scheduling_enabled !== false;
   const zone: string | null = season?.round_end_zone ?? null;
@@ -292,7 +294,7 @@ export function MySeason({
         <p className="text-sm">{season.name} is over. The next season shows here as soon as it opens.</p>
       ) : state === "not_in" ? (
         <>
-          {/* the season's own signup lives here: the form while it takes signups, an ask to the admins once it runs */}
+          {/* the season's own signup lives here while it takes signups; a closed season says why in one line */}
           {superadmin && seasonAction(season) ? (
             <p className="text-sm">{SUPERADMIN_SIGNUP_NOTE}</p>
           ) : seasonAction(season) === "signup" ? (
@@ -303,6 +305,10 @@ export function MySeason({
                 <div className="text-sm text-muted-foreground">
                   You are not signed up yet.{dateRange(season) ? ` Plays ${dateRange(season)}.` : ""}
                 </div>
+                {/* a season takes only a battle tag Battle.net verified, and the signup page starts with it */}
+                {needsBnet(me) ? (
+                  <div className="text-sm text-muted-foreground">Signing up starts with verifying your battle tag with Battle.net.</div>
+                ) : null}
               </div>
               <Button nativeButton={false} render={<Link href={`/signup?season=${seasonSlug(season)}`} />}>
                 <Icon name="mdi-account-plus" />
@@ -310,12 +316,10 @@ export function MySeason({
               </Button>
             </div>
           ) : seasonAction(season) === "request" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="min-w-0 flex-[1_1_200px] text-sm">You are not signed up for {season.name}. It has started; ask the admins to join.</p>
-              <Button nativeButton={false} variant="outline" size="sm" className="text-primary-text" render={<Link href={`/signup?season=${seasonSlug(season)}`} />}>
-                Ask to join
-              </Button>
-            </div>
+            <p className="text-sm">
+              {closedSeasonLine(season)}
+              {season.phase === "open" && dateRange(season) ? ` Plays ${dateRange(season)}.` : ""}
+            </p>
           ) : (
             <p className="text-sm">You are not signed up for {season.name}.</p>
           )}

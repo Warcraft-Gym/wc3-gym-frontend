@@ -128,13 +128,14 @@ export const seasonState = (entry) => (entry?.team ? 'playing' : entry?.signed_u
 // The season fields a /me seasons row carries; its signed_up, team and captain are the member's own
 const ME_SEASON_FIELDS = ['id', 'name', 'league_short_name', 'phase', 'signups_open', 'scheduling_enabled', 'checkin_days', 'start_date', 'end_date'];
 
-/** The current season Home follows: its fresh /me row over its list row, else its list row, else the latest season.
+/** The current season Home follows: its fresh /me row over its published list row, else its list row, else the latest season.
  *  @param {any[]} [seasons] the season list, oldest first @param {any} [me] the GET /me answer */
 export const homeSeason = (seasons = [], me = null) => {
   const id = Number(me?.season_id);
   const listed = seasons.find((season) => Number(season.id) === id);
   const fresh = (me?.seasons ?? []).find((season) => Number(season.id) === id);
-  if (!fresh) return listed ?? seasons[seasons.length - 1] ?? null;
+  // the list decides which seasons a member may see, so /me only freshens a published row it holds
+  if (!listed || listed.published === false || !fresh) return listed ?? seasons[seasons.length - 1] ?? null;
   return { ...listed, ...Object.fromEntries(ME_SEASON_FIELDS.filter((key) => key in fresh).map((key) => [key, fresh[key]])) };
 };
 

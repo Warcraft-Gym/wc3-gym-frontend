@@ -176,18 +176,32 @@ const MINE = { signed_up: true, team: { id: 4, name: 'Blue' }, captain: true };
 test('the current season is its /me row laid over the list row of the same id, with no field of the member', () => {
   const seasons = [
     { id: 18, name: 'GNL S18', phase: 'complete' },
-    { id: 19, name: 'Season 19', league_short_name: 'GNL', phase: 'open', signups_open: true, scheduling_enabled: true, checkin_days: 2, start_date: '2027-01-01', end_date: '2027-02-28', round_end_zone: 'Europe/Berlin', early_checkin: true },
+    { id: 19, name: 'Season 19', league_short_name: 'GNL', phase: 'open', signups_open: true, scheduling_enabled: true, checkin_days: 2, start_date: '2027-01-01', end_date: '2027-02-28', round_end_zone: 'Europe/Berlin', early_checkin: true, published: true },
   ];
   const me = { season_id: 19, seasons: [{ ...S19, id: 20, name: 'GNL S20', ...MINE }, { ...S19, ...MINE }] };
-  assert.deepEqual(homeSeason(seasons, me), { ...S19, round_end_zone: 'Europe/Berlin', early_checkin: true });
+  assert.deepEqual(homeSeason(seasons, me), { ...S19, round_end_zone: 'Europe/Berlin', early_checkin: true, published: true });
 });
 
-test('a current season the list does not hold yet comes from its /me row alone, never the last row of the list', () => {
+test('a list row with no published field still takes the /me row over it', () => {
+  const seasons = [{ id: 18, name: 'GNL S18', phase: 'complete' }, { id: 19, name: 'GNL S19', phase: 'open', signups_open: false, early_checkin: true }];
+  const me = { season_id: 19, seasons: [{ ...S19, phase: 'open', signups_open: true, ...MINE }] };
+  assert.deepEqual(homeSeason(seasons, me), { ...S19, phase: 'open', signups_open: true, early_checkin: true });
+});
+
+test('a current season the list does not hold is never taken from /me: the season is the last row of the list', () => {
   const seasons = [{ id: 17, name: 'GNL S17', phase: 'complete' }, { id: 18, name: 'GNL S18', phase: 'complete' }];
   const open = { ...S19, phase: 'open', signups_open: true };
   const me = { season_id: 19, seasons: [{ ...open, signed_up: false, team: null, captain: false }] };
-  assert.deepEqual(homeSeason(seasons, me), open);
-  assert.deepEqual(homeSeason([], me), open);
+  assert.equal(homeSeason(seasons, me), seasons[1]);
+  assert.equal(homeSeason([], me), null);
+});
+
+test('a list row marked unpublished stays as the list has it, whatever /me says of the season', () => {
+  const draft = { id: 19, name: 'GNL S19', phase: 'open', signups_open: false, published: false };
+  const seasons = [{ id: 18, name: 'GNL S18', phase: 'complete', published: true }, draft];
+  const me = { season_id: 19, seasons: [{ ...S19, phase: 'open', signups_open: true, signed_up: false, team: null, captain: false }] };
+  assert.equal(homeSeason(seasons, me), draft);
+  assert.deepEqual(draft, { id: 19, name: 'GNL S19', phase: 'open', signups_open: false, published: false });
 });
 
 test('with no /me row of the current season, the season is the list row of its id, else the last row', () => {

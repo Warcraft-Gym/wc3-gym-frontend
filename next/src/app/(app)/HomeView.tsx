@@ -14,17 +14,13 @@ import { MySeason } from "@/components/home/MySeason";
 import { NextMatches } from "@/components/home/SeriesPanels";
 import { UpcomingEvents } from "@/components/home/UpcomingEvents";
 import { creationOpen, fantasyState, openBets } from "@/helpers/fantasy-panel.mjs";
-import { PANEL_ORDER, myEventCards, seasonFixtures, upcomingEvents } from "@/helpers/home-hub.mjs";
+import { PANEL_ORDER, homeSeason, myEventCards, seasonFixtures, upcomingEvents } from "@/helpers/home-hub.mjs";
 import { sitOutUndo } from "@/helpers/rounds.mjs";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { useAuth, useAvailabilityStore, useBlockedTimes, useConfigStore, useEventStore, useFantasyStore, useSeason, useSeriesStore } from "@/stores";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
-
-// The season Home follows: the current season the admins set (/me season_id), else the latest one
-const currentOf = (seasons: Row[], currentId: number | null | undefined): Row | null =>
-  seasons.find((season) => Number(season.id) === Number(currentId)) ?? seasons[seasons.length - 1] ?? null;
 
 // What the events side reads beside GET /me/events: the events the member runs, the team
 // invites and the cup series still to play; a read that fails leaves its part empty
@@ -75,7 +71,7 @@ export function HomeView() {
   // The one viewer the action bar gates on, as the backend gates the writes
   const viewer = { id: playerId, isAdmin, seats: me?.seats ?? [] };
   // every GNL panel follows the current season: the games, the answers and fantasy
-  const currentSeason = currentOf(seasons, me?.season_id);
+  const currentSeason: Row | null = homeSeason(seasons, me);
   const currentId: number | null = currentSeason?.id ?? me?.season_id ?? null;
   // the member's own row of that season, when /me lists him in it
   const currentEntry: Row | null = ((me?.seasons ?? []) as Row[]).find((season) => Number(season.id) === Number(currentId)) ?? null;
@@ -86,11 +82,14 @@ export function HomeView() {
   const mine = myEventCards({ events: myEvents, ...eventsSide });
   const upcoming = upcomingEvents(myEvents, mine);
 
-  // A captain's fixtures: every one of the current season sits on its round in My Season, which only
-  // a member with a player row sees; the next one to draft of every other event stays in Upcoming Series
+  // A captain's fixtures: with a player row, every one of the current season sits on its round in My
+  // Season; the next one to draft of every other event stays in Upcoming Series
   const drafts = seasonFixtures(myEvents, playerId ? currentId : null);
 
+  // the season whose games Home read last; undefined until the first load reads them
+  const gamesSeason = useRef<number | null | undefined>(undefined);
   const loadGames = async (seasonId: number | null) => {
+    gamesSeason.current = seasonId;
     if (!seasonId || !playerId) return setGames(null);
     setGames(await fetchWrapper.get(`${backendUrl}/player-series?season_id=${seasonId}`).catch(() => null));
   };
@@ -240,7 +239,7 @@ export function HomeView() {
         setMyEvents(rows);
         setEventsSide(side);
         setHub(series);
-        const seasonId = currentOf(known, me?.season_id)?.id ?? me?.season_id ?? null;
+        const seasonId = homeSeason(known, me)?.id ?? me?.season_id ?? null;
         await loadGames(seasonId);
         if (!live) return;
         setLoading(false);
@@ -260,6 +259,15 @@ export function HomeView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerId]);
 
+  // A current season that changes after the load, as a late /me answer can, reads its own games
+  useEffect(() => {
+    if (loading || gamesSeason.current === undefined || gamesSeason.current === currentId) return;
+    (async () => {
+      await loadGames(currentId);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentId, loading]);
+
   return (
     <>
       <StatusAlert modelValue={errorMessage} onClose={() => setErrorMessage(null)} />
@@ -269,26 +277,24 @@ export function HomeView() {
       {/* the GNL panels stand on the left, the events on the right; a phone stacks them by PANEL_ORDER */}
       <div className="flex flex-col gap-5 min-[960px]:grid min-[960px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] min-[960px]:items-start">
         <div className="contents min-[960px]:flex min-[960px]:min-w-0 min-[960px]:flex-col min-[960px]:gap-5">
-          {playerId ? (
-            <MySeason
-              season={currentSeason}
-              entry={currentEntry}
-              data={games}
-              playerId={playerId}
-              viewer={viewer}
-              loading={loading}
-              savingRound={savingRound}
-              fixtures={drafts.matches}
-              order={PANEL_ORDER.games}
-              undo={undo}
-              superadmin={!!me?.superadmin}
-              onAnswer={answerRound}
-              onSitOut={sitOutRest}
-              onUndo={undoSitOut}
-              onSchedule={(series) => scheduleDialog.current?.open(series)}
-              onReport={(series) => reportDialog.current?.open(series)}
-            />
-          ) : null}
+          <MySeason
+            season={currentSeason}
+            entry={currentEntry}
+            data={games}
+            playerId={playerId}
+            viewer={viewer}
+            loading={loading}
+            savingRound={savingRound}
+            fixtures={drafts.matches}
+            order={PANEL_ORDER.games}
+            undo={undo}
+            superadmin={!!me?.superadmin}
+            onAnswer={answerRound}
+            onSitOut={sitOutRest}
+            onUndo={undoSitOut}
+            onSchedule={(series) => scheduleDialog.current?.open(series)}
+            onReport={(series) => reportDialog.current?.open(series)}
+          />
           <NextMatches rows={hub?.next ?? []} fixtures={drafts.others} loading={loading} failed={!hub} order={PANEL_ORDER.next} />
           {/* drawn once its reads say it has something to offer, so it never shows and then vanishes */}
           {fantasy.state ? (

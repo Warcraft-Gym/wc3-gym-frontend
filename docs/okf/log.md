@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-14
+
+* **Fix**: the player picker of the captains and the rosters names each player's battle tag and newest season under the name, and its search matches the battle tag, so two players of one name read apart. [Shared components](concepts/shared-components.md).
+
 ## 2026-12-13
 
 * **Add**: a player takes back their own GNL signup with "Withdraw my signup" on Home's season card and on the signup page, after one ask, while the season has not started and no team holds them (`DELETE /events/{event_id}/signups/me`). [Member self-service](pages/member.md).

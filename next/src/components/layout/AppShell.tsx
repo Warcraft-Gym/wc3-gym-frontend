@@ -13,7 +13,7 @@ import { PlayerPanel } from "@/components/player/PlayerPanel";
 import { AnnouncementPrompt } from "@/components/AnnouncementPrompt";
 import { BlockedTimesDialog } from "@/components/BlockedTimesDialog";
 import { ViewAsDialog } from "@/components/layout/ViewAsDialog";
-import { ConstructionBanner } from "@/components/layout/ConstructionBanner";
+import { JoinBanner } from "@/components/layout/JoinBanner";
 import { SessionBridge } from "@/lib/session-bridge";
 import { Guard } from "@/lib/guard";
 import { useTheme } from "@/hooks/theme";
@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      {showsJoinBanner({ hydrated, clean, user, me }) ? <ConstructionBanner /> : null}
+      {showsJoinBanner({ hydrated, clean, user, me }) ? <JoinBanner /> : null}
 
       <main id="main" className="flex-1">
         {/* w-auto, so the 8 px margin comes off the width and a phone page never scrolls sideways */}

@@ -15,6 +15,7 @@ import { LadderImportDialog } from "@/components/LadderImportDialog";
 import type { ImportRow } from "@/components/LadderImportDialog";
 import { StatusAlert } from "@/components/StatusAlert";
 import { W3CIcon } from "@/components/W3CIcon";
+import { toneClass } from "@/components/ui/tone";
 import { DEFAULT_RULES } from "@/helpers/best-of.mjs";
 import { MAP_RULES, titleOf } from "@/helpers/event-labels.mjs";
 import { orderOf, orderProblem, vetoLimits } from "@/helpers/pick-ban.mjs";
@@ -422,7 +423,7 @@ export function SeasonMapsView({ id }: { id: string }) {
               {fills.map((fill) => (
                 <li key={fill.label} className="flex items-center gap-2 px-4 py-1.5">
                   <span className="flex-1 text-sm">{fill.label}</span>
-                  <Badge variant="secondary" className={fill.short ? "text-error" : "text-primary"}>
+                  <Badge className={toneClass(fill.short ? "error" : "primary")}>
                     {fill.source}
                   </Badge>
                 </li>

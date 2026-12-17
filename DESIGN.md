@@ -381,7 +381,7 @@ The `dataviz` skill ships a palette validator, `validate_palette.js`. It measure
 - A read that failed is not an empty list. An error draws `StatusAlert`, and the empty sentence shows only after a read that worked.
 - A tap on a mark opens its tooltip and never follows the link of its row. `RoundStrip`, `PlayerName` and `FlagIcon` stop the event.
 - A card of players is as synced as its least synced player: `TeamRoster` prints the oldest sync time of the card.
-- A tonal chip is the token as text over a 12% wash of the same token (`next/src/components/ui/tone.ts`).
+- A tonal chip is the token as text over a 12% wash of the same token (`next/src/components/ui/tone.ts`). A stone badge (`variant="secondary"`) keeps its own ink: a status or brand ink on it is refused by `next/src/components/ui/badge.test.mjs`.
 - The measured colour values of this section have no test behind them. `pnpm test` checks ink contrast only. Measure again when a mark colour changes.
 
 ### The public league site

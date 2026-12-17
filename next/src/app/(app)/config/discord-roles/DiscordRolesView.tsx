@@ -13,6 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { toneClass } from "@/components/ui/tone";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
@@ -659,10 +660,7 @@ export function DiscordRolesView() {
                             {card.name}
                           </span>
                           {card.named ? (
-                            <Badge
-                              variant="secondary"
-                              className={cn("ml-auto", card.binding && card.binding.holders !== card.members && "text-warning")}
-                            >
+                            <Badge className={cn("ml-auto", toneClass(card.binding && card.binding.holders !== card.members ? "warning" : null))}>
                               {card.binding ? `${card.binding.holders} in app · ` : ""}
                               {card.members} in Discord
                             </Badge>
@@ -695,7 +693,7 @@ export function DiscordRolesView() {
                             <LockedHint key={role.id} locked={!role.manageable} className="mb-2 flex items-center">
                               <span className="mr-2 inline-block size-3 shrink-0 rounded-full" style={{ backgroundColor: roleDot(role) }} />
                               <span title={role.id}>{role.name}</span>
-                              <Badge variant="secondary" className="mr-1 ml-auto">
+                              <Badge className={cn("mr-1 ml-auto", toneClass(null))}>
                                 {role.members} in Discord
                               </Badge>
                               {role.hidden ? <RowActions actions={[{ icon: "mdi-eye", label: "Unhide", onClick: () => setHidden(role, false) }]} inline /> : null}
@@ -840,7 +838,7 @@ export function DiscordRolesView() {
                   cell: ({ row }) =>
                     row.original.missing.length ? (
                       row.original.missing.map((role) => (
-                        <Badge key={role} variant="secondary" className="mr-1 text-warning" title={role}>
+                        <Badge key={role} className={cn("mr-1", toneClass("warning"))} title={role}>
                           {roleName(role)}
                         </Badge>
                       ))
@@ -855,7 +853,7 @@ export function DiscordRolesView() {
                   cell: ({ row }) =>
                     row.original.extra.length ? (
                       row.original.extra.map((role) => (
-                        <Badge key={role} variant="secondary" className="mr-1 text-error" title={role}>
+                        <Badge key={role} className={cn("mr-1", toneClass("error"))} title={role}>
                           {roleName(role)}
                         </Badge>
                       ))

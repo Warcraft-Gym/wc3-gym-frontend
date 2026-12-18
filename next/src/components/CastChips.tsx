@@ -37,8 +37,9 @@ export type CastSeries = { id: number; casts?: Cast[] | null; date_time?: string
 
 /** Who casts a series: one chip per cast with its platform icon, linking to the channel, or to the VOD with a play icon; red while the series is on now.
  *  A member claims, or adds the VOD once the series is over; the owner or an admin edits, pastes a VOD or unclaims.
- *  `dash` draws an em dash for a series nobody casts and nobody can claim, the empty mark of a table cell. */
-export function CastChips({ series, dash = false }: { series: CastSeries; dash?: boolean }) {
+ *  `dash` draws an em dash for a series nobody casts and nobody can claim, the empty mark of a table cell.
+ *  `hideClaim` leaves the claim button out, on a list that is not the place to claim. */
+export function CastChips({ series, dash = false, hideClaim = false }: { series: CastSeries; dash?: boolean; hideClaim?: boolean }) {
   const auth = useAuth();
   const seriesStore = useSeriesStore();
 
@@ -61,7 +62,7 @@ export function CastChips({ series, dash = false }: { series: CastSeries; dash?:
 
   const myId = auth.me?.user?.id;
   // A guest, and a member with no player row, cannot claim
-  const canClaim = myId && auth.me?.role !== "guest" && !casts.some((cast) => cast.user_id === myId);
+  const canClaim = !hideClaim && myId && auth.me?.role !== "guest" && !casts.some((cast) => cast.user_id === myId);
   // A series with a result has nothing left to stream, so it takes a VOD instead of a claim
   const scored = !isUnscored(series);
   const canEdit = (cast: Cast) => auth.isAdmin || cast.user_id === myId;

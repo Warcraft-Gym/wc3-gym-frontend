@@ -7,6 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { EditPlayerDialog, type EditPlayerDialogHandle } from "@/components/EditPlayerDialog";
 import { HeadToHead } from "@/components/player/HeadToHead";
 import { MyAccounts } from "@/components/player/MyAccounts";
+import { PlayerCasts } from "@/components/player/PlayerCasts";
 import { PlayerHeader } from "@/components/player/PlayerHeader";
 import { PlayerSeasons } from "@/components/player/PlayerSeasons";
 import { RoundCards } from "@/components/player/RoundCards";
@@ -31,7 +32,7 @@ const WAITING = "flex flex-wrap items-center gap-3 rounded-r-md border-l-[3px] b
 const weekKey = (seasonId: number | string, week: number) => `${seasonId}-${week}`;
 
 /** One player: who he is, what waits for him, every event he entered with the rounds
- *  of the ones running, and the lifetime head to head. The page at /player/:id and
+ *  of the ones running, the lifetime head to head and the series he cast. The page at /player/:id and
  *  the panel that opens over any other page both render this; the owner reads his
  *  own page with the actions on it, and every visitor reads the same facts. */
 export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLoaded?: (player: Row) => void }) {
@@ -386,6 +387,8 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
           </Card>
 
           <HeadToHead playerId={player.id} />
+
+          <PlayerCasts key={player.id} playerId={player.id} />
 
           <EditPlayerDialog ref={editDialog} self={owner} canSave={owner || isAdmin} refresh={reload} />
           {owner ? (

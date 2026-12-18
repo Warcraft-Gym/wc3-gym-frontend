@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { backendUrl, fetchWrapper } from "@/helpers";
+import { CASTS_PAGE } from "@/helpers/player-casts.mjs";
 
 // The edge may serve a running read up to 720 s old (s-maxage 120 + stale 600), so this tab reads past it that long after its own series write
 const EDGE_STALE_MS = 720_000;
@@ -9,7 +10,7 @@ export const wrote = () => {
   wroteAt = Date.now();
 };
 const recent = () => Date.now() - wroteAt < EDGE_STALE_MS;
-const afterWrite = () => (recent() ? `?t=${Date.now()}` : "");
+const afterWrite = (join = "?") => (recent() ? `${join}t=${Date.now()}` : "");
 
 const store = {
   async updateSeries(series: any) {
@@ -49,6 +50,10 @@ const store = {
   // every booked series still to play, each with its claims; open and edge cached like the hub
   async upcomingSeries() {
     return await fetchWrapper.get(`${backendUrl}/home/series/upcoming${afterWrite()}`);
+  },
+  // One page of the series a member cast, newest first, with the count in X-Total-Count; open and edge cached like the upcoming list
+  async playerCasts(user_id: number, offset = 0) {
+    return await fetchWrapper.getPage(`${backendUrl}/users/${user_id}/casts?limit=${CASTS_PAGE}&offset=${offset}${afterWrite("&")}`);
   },
   async lastCastChannel() {
     return (await fetchWrapper.get(`${backendUrl}/casts/last`)).channel_url;

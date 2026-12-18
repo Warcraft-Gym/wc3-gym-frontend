@@ -3,15 +3,16 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/Icon";
-import { SeriesCastRow } from "@/components/SeriesCastRow";
+import { CastChips } from "@/components/CastChips";
 import { Quiet } from "@/components/home/HomePanel";
+import { SeriesRow } from "@/components/home/SeriesPanels";
 import { useSeriesStore } from "@/stores";
 import { NO_CASTS, addCasts, castWhen, castsCount } from "@/helpers/player-casts.mjs";
 
 type Shown = ReturnType<typeof addCasts>;
 
-/** The series this member cast, newest first, each with its link to watch; the owner's chip takes him back
- *  to a past cast to add the VOD. The card draws only once a read found a cast, because most players never cast. */
+/** The series this member cast, newest first, each in Home's row with its platform chip; a played cast with no VOD
+ *  reads "No VOD", or "Add VOD" to its owner. The card draws only once a read found a cast, because most players never cast. */
 export function PlayerCasts({ playerId }: { playerId: number }) {
   const seriesStore = useSeriesStore();
   const [shown, setShown] = useState<Shown>(NO_CASTS);
@@ -55,7 +56,16 @@ export function PlayerCasts({ playerId }: { playerId: number }) {
       <CardContent className="p-4">
         <div>
           {shown.rows.map((row) => (
-            <SeriesCastRow key={row.id} row={row} when={castWhen(row)} hideClaim />
+            <SeriesRow
+              key={row.id}
+              row={row}
+              when={castWhen(row)}
+              chip={
+                <div className="ml-auto">
+                  <CastChips series={row} ofCaster={playerId} />
+                </div>
+              }
+            />
           ))}
         </div>
         {shown.more ? (

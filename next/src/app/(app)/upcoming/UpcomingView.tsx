@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { DateTime } from "luxon";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { type CastSeries } from "@/components/CastChips";
+import { CastChips, type CastSeries } from "@/components/CastChips";
 import { PageHeader } from "@/components/PageHeader";
-import { SeriesCastRow } from "@/components/SeriesCastRow";
-import { Quiet, SkeletonRows } from "@/components/home/HomePanel";
+import { TeamName } from "@/components/TeamName";
+import { Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
+import { Versus } from "@/components/home/SeriesPanels";
+import { rowContext } from "@/helpers/home-hub.mjs";
 import { local, scheduleDays } from "@/helpers/schedule.mjs";
 import { gmt } from "@/helpers/timezone.mjs";
 import { useSeriesStore } from "@/stores";
@@ -67,8 +70,26 @@ export function UpcomingView() {
                 <span className="ml-auto text-sm font-normal text-on-banner">{day.rows.length} series</span>
               </CardTitle>
               <CardContent className="p-4">
-                {day.rows.map((row) => (
-                  <SeriesCastRow key={row.id} row={row} when={timeOf(row)} />
+                {day.rows.map((row: Row) => (
+                  <div key={row.id} className={ROW}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
+                        {timeOf(row)}
+                      </Link>
+                      <span className="text-sm text-muted-foreground">{rowContext(row)}</span>
+                      <span className="ml-auto">
+                        <CastChips series={row as CastSeries} />
+                      </span>
+                    </div>
+                    {row.team1 && row.team2 ? (
+                      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                        <TeamName team={row.team1} />
+                        <span>vs</span>
+                        <TeamName team={row.team2} />
+                      </div>
+                    ) : null}
+                    <Versus row={row} />
+                  </div>
                 ))}
               </CardContent>
             </Card>

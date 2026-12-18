@@ -66,15 +66,23 @@ function CastChip({ row, vod = false, className }: { row: Row; vod?: boolean; cl
   );
 }
 
-/** One series still to play: its time, its caster, where it sits, its teams and its two sides. */
-function SeriesRow({ row }: { row: Row }) {
+/** One series: its time and its caster, where it sits and its teams, then its two sides; Home's row unless a caller passes its own time and chip. */
+export function SeriesRow({
+  row,
+  when = seriesWhen(row),
+  chip = row.cast ? <CastChip row={row} /> : null,
+}: {
+  row: Row;
+  when?: string;
+  chip?: React.ReactNode;
+}) {
   return (
     <div className={ROW}>
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
-          {seriesWhen(row)}
+          {when}
         </Link>
-        {row.cast ? <CastChip row={row} /> : null}
+        {chip}
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
         <span>{rowContext(row)}</span>

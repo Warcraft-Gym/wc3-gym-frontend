@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { TapTooltip } from "@/components/ui/TapTooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth, useSeriesStore } from "@/stores";
-import { PLATFORM_ICONS, PLATFORM_NAMES, linkAdvice, linkOk, onNow, platformOf } from "@/helpers/casts.mjs";
+import { PLATFORM_ICONS, PLATFORM_NAMES, castLabel, linkAdvice, linkOk, onNow, platformOf } from "@/helpers/casts.mjs";
 import { isUnscored } from "@/helpers/season-phase.mjs";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,8 @@ const COPY = {
 const OTHER_TITLE = { channel: "Change channel", vod: "Change VOD", addVod: "Add VOD" };
 // The clock moves the "on now" window, so the chips read it again every minute
 const TICK = 60 * 1000;
+// A quiet fact beside a chip, as a step already taken reads in the series action bar
+const QUIET = "text-xs text-muted-foreground";
 type Platform = keyof typeof PLATFORM_ICONS;
 const iconOf = (url: string | null | undefined, fallback: string) => PLATFORM_ICONS[platformOf(url) as Platform] || fallback;
 
@@ -37,9 +39,10 @@ export type CastSeries = { id: number; casts?: Cast[] | null; date_time?: string
 
 /** Who casts a series: one chip per cast with its platform icon, linking to the channel, or to the VOD with a play icon; red while the series is on now.
  *  A member claims, or adds the VOD once the series is over; the owner or an admin edits, pastes a VOD or unclaims.
+ *  `series` is the row with its casts; the casts a save answers stand in for them until the caller hands a new row.
  *  `dash` draws an em dash for a series nobody casts and nobody can claim, the empty mark of a table cell.
- *  `hideClaim` leaves the claim button out, on a list that is not the place to claim. */
-export function CastChips({ series, dash = false, hideClaim = false }: { series: CastSeries; dash?: boolean; hideClaim?: boolean }) {
+ *  `ofCaster` is the member whose list this is: only their casts, no claim, the platform as the label, and the VOD state of a played series. */
+export function CastChips({ series, dash = false, ofCaster }: { series: CastSeries; dash?: boolean; ofCaster?: number }) {
   const auth = useAuth();
   const seriesStore = useSeriesStore();
 
@@ -50,7 +53,9 @@ export function CastChips({ series, dash = false, hideClaim = false }: { series:
     setHanded(series.casts);
     setSaved(null);
   }
-  const casts = useMemo(() => saved ?? series.casts ?? [], [saved, series.casts]);
+  const all = useMemo(() => saved ?? series.casts ?? [], [saved, series.casts]);
+  // A save answers every cast of the series; a caster's own list keeps their own alone
+  const casts = useMemo(() => (ofCaster === undefined ? all : all.filter((cast) => cast.user_id === ofCaster)), [all, ofCaster]);
 
   const [live, setLive] = useState(false);
   useEffect(() => {
@@ -61,8 +66,8 @@ export function CastChips({ series, dash = false, hideClaim = false }: { series:
   }, [series, casts]);
 
   const myId = auth.me?.user?.id;
-  // A guest, and a member with no player row, cannot claim
-  const canClaim = !hideClaim && myId && auth.me?.role !== "guest" && !casts.some((cast) => cast.user_id === myId);
+  // A guest, and a member with no player row, cannot claim; a caster's own list is not the place to claim
+  const canClaim = ofCaster === undefined && myId && auth.me?.role !== "guest" && !casts.some((cast) => cast.user_id === myId);
   // A series with a result has nothing left to stream, so it takes a VOD instead of a claim
   const scored = !isUnscored(series);
   const canEdit = (cast: Cast) => auth.isAdmin || cast.user_id === myId;
@@ -134,14 +139,14 @@ export function CastChips({ series, dash = false, hideClaim = false }: { series:
 
   async function unclaim(cast: Cast) {
     await seriesStore.unclaimSeries(series.id, cast.id);
-    setSaved(casts.filter((row) => row.id !== cast.id));
+    setSaved(all.filter((row) => row.id !== cast.id));
   }
 
   const chipClass = live ? "bg-error text-on-error" : "bg-primary/15 text-primary-text";
   const chipBody = (cast: Cast) => (
     <>
       <Icon name={iconOf(cast.channel_url, "mdi-video")} />
-      {cast.name}
+      {castLabel(cast, ofCaster)}
       {live ? " · on now" : null}
       {cast.vod_url ? <Icon name="mdi-play" /> : null}
     </>
@@ -149,51 +154,66 @@ export function CastChips({ series, dash = false, hideClaim = false }: { series:
 
   return (
     <div className="flex flex-wrap items-center gap-1" onClick={(event) => event.stopPropagation()}>
-      {casts.map((cast) =>
-        canEdit(cast) ? (
-          <DropdownMenu key={cast.id}>
-            <DropdownMenuTrigger nativeButton={false} render={<Badge className={cn("cursor-pointer", chipClass)} />}>{chipBody(cast)}</DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
-              {cast.vod_url ? (
-                <DropdownMenuItem render={<a href={cast.vod_url} target="_blank" rel="noopener" />}>
-                  <Icon name="mdi-play" />
-                  Watch VOD
+      {casts.map((cast) => (
+        <Fragment key={cast.id}>
+          {/* On a caster's own list a played cast with no VOD says so before its chip, and its owner or an admin adds one */}
+          {ofCaster !== undefined && scored && !cast.vod_url ? (
+            canEdit(cast) ? (
+              <Button size="xs" variant="secondary" onClick={() => edit(cast, "addVod")}>
+                <Icon name="mdi-movie-plus" />
+                Add VOD
+              </Button>
+            ) : (
+              <span className={QUIET}>No VOD</span>
+            )
+          ) : null}
+          {canEdit(cast) ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger nativeButton={false} render={<Badge className={cn("cursor-pointer", chipClass)} />}>{chipBody(cast)}</DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
+                {cast.vod_url ? (
+                  <DropdownMenuItem render={<a href={cast.vod_url} target="_blank" rel="noopener" />}>
+                    <Icon name="mdi-play" />
+                    Watch VOD
+                  </DropdownMenuItem>
+                ) : null}
+                {!oneLink(cast) ? (
+                  <DropdownMenuItem render={<a href={cast.channel_url} target="_blank" rel="noopener" />}>
+                    <Icon name="mdi-open-in-new" />
+                    Open channel
+                  </DropdownMenuItem>
+                ) : null}
+                <DropdownMenuItem onClick={() => edit(cast, "channel")}>
+                  <Icon name="mdi-pencil" />
+                  Change channel
                 </DropdownMenuItem>
-              ) : null}
-              {!oneLink(cast) ? (
-                <DropdownMenuItem render={<a href={cast.channel_url} target="_blank" rel="noopener" />}>
-                  <Icon name="mdi-open-in-new" />
-                  Open channel
+                <DropdownMenuItem onClick={() => edit(cast, cast.vod_url ? "vod" : "addVod")}>
+                  <Icon name={cast.vod_url ? "mdi-movie-open" : "mdi-movie-plus"} />
+                  {cast.vod_url ? "Change VOD" : "Add VOD"}
                 </DropdownMenuItem>
-              ) : null}
-              <DropdownMenuItem onClick={() => edit(cast, "channel")}>
-                <Icon name="mdi-pencil" />
-                Change channel
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => edit(cast, cast.vod_url ? "vod" : "addVod")}>
-                <Icon name={cast.vod_url ? "mdi-movie-open" : "mdi-movie-plus"} />
-                {cast.vod_url ? "Change VOD" : "Add VOD"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => unclaim(cast)}>
-                <Icon name="mdi-close" />
-                Unclaim
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
-          <TapTooltip key={cast.id} content={cast.vod_url || cast.channel_url}>
-            <Badge render={<a href={cast.vod_url || cast.channel_url} target="_blank" rel="noopener" />} className={chipClass}>
-              {chipBody(cast)}
-            </Badge>
-          </TapTooltip>
-        ),
-      )}
+                <DropdownMenuItem onClick={() => unclaim(cast)}>
+                  <Icon name="mdi-close" />
+                  Unclaim
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <TapTooltip content={cast.vod_url || cast.channel_url}>
+              <Badge render={<a href={cast.vod_url || cast.channel_url} target="_blank" rel="noopener" />} className={chipClass}>
+                {chipBody(cast)}
+              </Badge>
+            </TapTooltip>
+          )}
+        </Fragment>
+      ))}
 
       {canClaim ? (
         <Button className="cast-add" size="xs" variant="secondary" onClick={claim}>
           <Icon name={scored ? "mdi-movie-plus" : "mdi-video-plus"} />
           {scored ? "Add your VOD" : "Cast this"}
         </Button>
+      ) : ofCaster !== undefined && !casts.length ? (
+        <span className={QUIET}>Removed</span>
       ) : dash && !casts.length ? (
         <span className="text-muted-foreground">&mdash;</span>
       ) : null}

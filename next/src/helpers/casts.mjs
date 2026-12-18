@@ -1,10 +1,11 @@
 import { isUnscored } from './season-phase.mjs';
 
-// The host without www or m, and the path without its query or a trailing slash
+// The host in lower case without www or m, and the path without its query or a trailing slash
 const hostPath = (url) => {
-  const clean = (url || '').trim().replace(/^https?:\/\//, '').replace(/^(www|m)\./, '').split(/[?#]/)[0];
+  const clean = (url || '').trim().replace(/^https?:\/\//i, '').split(/[?#]/)[0];
   const cut = clean.indexOf('/');
-  return cut < 0 ? [clean, ''] : [clean.slice(0, cut), clean.slice(cut).replace(/\/$/, '')];
+  const host = (cut < 0 ? clean : clean.slice(0, cut)).toLowerCase().replace(/^(www|m)\./, '');
+  return [host, cut < 0 ? '' : clean.slice(cut).replace(/\/$/, '')];
 };
 
 // The platform of a cast, read off its channel URL; nothing is stored
@@ -18,9 +19,14 @@ export const platformOf = (url) => {
 export const PLATFORM_ICONS = { twitch: 'mdi-twitch', youtube: 'mdi-youtube' };
 export const PLATFORM_NAMES = { twitch: 'Twitch', youtube: 'YouTube' };
 
-// One video rather than a channel. The backend decides the stored VOD; this only writes the advice
+// One video rather than a channel, by the rule the backend holds a VOD to
 const VIDEO_PATHS = { 'twitch.tv': /^\/videos\/\d+$/, 'youtube.com': /^(\/watch|\/live\/[\w-]+)$/, 'youtu.be': /^\/[\w-]+$/ };
-const YOUTUBE_LIVE_PAGE = /^\/@[\w.-]+\/live$/;
+
+// Whether the backend takes the link: a channel needs a Twitch or YouTube path, a video one of VIDEO_PATHS
+export const linkOk = (url, wantVideo) => {
+  const [host, path] = hostPath(url);
+  return wantVideo ? (VIDEO_PATHS[host]?.test(path) ?? false) : Boolean(platformOf(url)) && path !== '';
+};
 
 // What a viewer gets from this link, as a sentence, so the field answers back while you type
 export const linkAdvice = (url, wantVideo) => {
@@ -28,7 +34,7 @@ export const linkAdvice = (url, wantVideo) => {
   if (!text) {
     return wantVideo
       ? 'Paste the video of your cast of this series.'
-      : 'Paste the page where people watch you cast this series.';
+      : 'Paste your Twitch channel, or the link of your YouTube stream.';
   }
   const platform = platformOf(text);
   if (!platform) return 'Paste a twitch.tv or youtube.com link.';
@@ -39,10 +45,11 @@ export const linkAdvice = (url, wantVideo) => {
       ? `Viewers open this ${PLATFORM_NAMES[platform]} video.`
       : `Paste the video itself, not a ${PLATFORM_NAMES[platform]} channel.`;
   }
+  if (!path) return 'Paste the full link to your channel or stream.';
   if (isVideo && platform === 'youtube') return 'Viewers open this video, and it stays the VOD after the stream.';
   if (isVideo) return 'Viewers open this Twitch video.';
-  if (YOUTUBE_LIVE_PAGE.test(path)) return 'Viewers open your live page. Add the video link as the VOD afterwards.';
-  return `Viewers open your ${PLATFORM_NAMES[platform]} channel. Add the video link as the VOD afterwards.`;
+  if (platform === 'youtube') return 'A YouTube channel page does not open the stream. Paste the stream link.';
+  return 'Viewers open your Twitch channel. Add the video link as the VOD afterwards.';
 };
 
 // A profile channel, typed as a handle or pasted as a link, normalised to what gets stored.

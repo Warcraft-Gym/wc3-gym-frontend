@@ -15,6 +15,7 @@ import { FixtureSeries } from "@/components/FixtureSeries";
 import { GameReplay } from "@/components/GameReplay";
 import { HIDE_RESULTS, useHideResultsSwitch } from "@/components/hide-results";
 import { HideResultsSwitch } from "@/components/HideResultsSwitch";
+import { SealedResult } from "@/components/SealedResult";
 import { HeadToHeadCell } from "@/components/HeadToHeadCell";
 import { PageHeader } from "@/components/PageHeader";
 import { ScheduleDialog, type ScheduleDialogHandle } from "@/components/player/ScheduleDialog";
@@ -30,7 +31,7 @@ import { record } from "@/helpers/figures.mjs";
 import { fixtureRosters, modeLabel, pickLabel } from "@/helpers/fixture.mjs";
 import { meetingRecord } from "@/helpers/head-to-head.mjs";
 import { fixedMapOf, rulesOf } from "@/helpers/map-order.mjs";
-import { seriesContext, seriesMapLine, seriesSteps, shownGameMap } from "@/helpers/series-actions.mjs";
+import { hidesResultByDefault, seriesContext, seriesMapLine, seriesSteps, shownGameMap } from "@/helpers/series-actions.mjs";
 import { isScored, sideName as nameOfSide } from "@/helpers/stage-view.mjs";
 import { useReplayFiles } from "@/hooks/replay-files";
 import { useAuth, useEventStore, useMapStore, useMatchStore, useSeriesStore, useTeamStore } from "@/stores";
@@ -77,10 +78,7 @@ export function SeriesView({ id }: { id: string }) {
   const event: Row | null = series?.match?.season || null;
   const title = event ? eventLabel(event) : "Series";
   const scored = isScored(series);
-  // The reader's own "Hide results" seals a series with a result: the box, the games and the replays
-  const [hideResults] = useHideResultsSwitch();
-  const hidden = scored && hideResults;
-  const sealed = useReplayFiles(Number(id));
+  const files = useReplayFiles(Number(id)); // the sealed game buttons read the files on their first click
 
   // One rule per game, so their count is the best-of
   const rules: string[] = rulesOf(series?.rules?.map_rules);
@@ -121,6 +119,18 @@ export function SeriesView({ id }: { id: string }) {
   // The stage row names the team entrants and the team behind each side, which the series
   // read does not carry, so the action bar gates on the two together
   const viewer = { id: auth.me?.user?.id ?? null, isAdmin: auth.isAdmin, seats: auth.me?.seats ?? [] };
+
+  // A series with a result opens sealed for a reader with no choice of their own, unless they play in it and know it
+  const hideDefault = hidesResultByDefault(series, viewer.id, stageRow);
+  const [hideResults] = useHideResultsSwitch(hideDefault);
+  // one click shows this series' result for this visit alone; the stored choice stays as it is
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const sealed = scored && hideResults && revealed !== id;
+  // the "Show result" line leaves with its click, so the focus moves onto the card of the series box
+  const boxCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (revealed === id) boxCard.current?.focus();
+  }, [revealed, id]);
   const actionRow = series
     ? {
         ...series,
@@ -222,8 +232,11 @@ export function SeriesView({ id }: { id: string }) {
 
   // A link from one series to the next keeps the page, so the read follows the route
   useEffect(() => {
-    // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect)
-    queueMicrotask(load);
+    // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect); a new series is sealed again
+    queueMicrotask(() => {
+      setRevealed(null);
+      load();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -242,7 +255,7 @@ export function SeriesView({ id }: { id: string }) {
   };
 
   return (
-    <HIDE_RESULTS.Provider value={hidden}>
+    <HIDE_RESULTS.Provider value={sealed}>
     <div className="p-4">
       <StatusAlert modelValue={error} onClose={() => setError(null)} />
       <StatusAlert modelValue={moved} type="success" onClose={() => setMoved(null)} />
@@ -286,7 +299,7 @@ export function SeriesView({ id }: { id: string }) {
           </PageHeader>
 
           <div className="grid gap-6 min-[960px]:grid-cols-12">
-            <Card className="card gap-0 self-start py-0 min-[960px]:col-span-7">
+            <Card ref={boxCard} tabIndex={revealed === id ? -1 : undefined} className="card gap-0 self-start py-0 min-[960px]:col-span-7">
               <CardHeader className="p-4">
                 <CardTitle className="flex flex-wrap items-center gap-3">
                   <span>{bestOfLine}</span>
@@ -294,14 +307,22 @@ export function SeriesView({ id }: { id: string }) {
                   {stageRow ? <Badge variant="outline">{pick}</Badge> : null}
                   {scored ? (
                     <span className="ml-auto font-sans">
-                      <HideResultsSwitch />
+                      {/* a turn of the switch replaces this visit's one shown result */}
+                      <HideResultsSwitch byDefault={hideDefault} onChange={() => setRevealed(null)} />
                     </span>
                   ) : null}
                 </CardTitle>
               </CardHeader>
               <div className="p-3">
-                <SeriesBox readonly series={box as Row} rosters={rosters} />
+                <SeriesBox readonly named series={box as Row} rosters={rosters} />
               </div>
+              {sealed ? (
+                <SealedResult
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3"
+                  reveal={`Show result of ${sideName(1)} vs ${sideName(2)}`}
+                  onShow={() => setRevealed(id)}
+                />
+              ) : null}
               <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
                 <CastChips series={series as CastSeries} />
                 <span className="flex-1" />
@@ -324,8 +345,8 @@ export function SeriesView({ id }: { id: string }) {
                     <TableHead style={{ width: "56px" }}>Game</TableHead>
                     <TableHead className={wideOnly}>Rule</TableHead>
                     <TableHead>Map</TableHead>
-                    {hidden ? null : <TableHead>Winner</TableHead>}
-                    {hidden || replayColumn ? <TableHead className="text-right">Replay</TableHead> : null}
+                    {sealed ? null : <TableHead>Winner</TableHead>}
+                    {sealed || replayColumn ? <TableHead className="text-right">Replay</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -336,8 +357,8 @@ export function SeriesView({ id }: { id: string }) {
                         <div className={`${phoneOnly} text-xs whitespace-nowrap text-muted-foreground`}>{row.rule}</div>
                       </TableCell>
                       <TableCell className={wideOnly}>{row.rule}</TableCell>
-                      <TableCell>{shownGameMap(row.ruleKey, row.map, hidden) ?? "—"}</TableCell>
-                      {hidden ? null : (
+                      <TableCell>{shownGameMap(row.ruleKey, row.map, sealed) ?? "—"}</TableCell>
+                      {sealed ? null : (
                         <TableCell>
                           {/* The winner wears the win mark, never coloured text */}
                           {row.winner ? (
@@ -351,13 +372,13 @@ export function SeriesView({ id }: { id: string }) {
                         </TableCell>
                       )}
                       {/* Hidden results seal every game alike, since which games hold a file tells the score */}
-                      {hidden ? (
+                      {sealed ? (
                         <TableCell className="text-right">
-                          <GameReplay row={series} game={row.game_no} files={sealed} />
+                          <GameReplay row={series} game={row.game_no} files={files} />
                         </TableCell>
                       ) : null}
                       {/* A stored file downloads; a file uploaded to the wrong game moves to another game the series played */}
-                      {!hidden && replayColumn ? (
+                      {!sealed && replayColumn ? (
                         <TableCell className="text-right">
                           <span className="inline-flex items-center justify-end gap-1">
                             {hasReplay(row.game_no) ? (

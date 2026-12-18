@@ -90,6 +90,15 @@ export const seriesMapLine = (mapRules, games = []) => {
   return after ? `Game ${index + 1} on ${map}, then ${after}` : `Game ${index + 1} on ${map}`;
 };
 
+/** Whether a series page hides the result from a reader who has made no choice: it does, for a guest and an admin
+ *  too, except from a reader who plays in the series, on either side or in a side's named roster, who knows it.
+ *  @param {any} series @param {number|null|undefined} viewerId @param {any} [stageRow] the fixture's row of the series */
+export const hidesResultByDefault = (series, viewerId, stageRow = null) => {
+  if (viewerId == null) return true;
+  const players = [series?.player1_id, series?.player2_id, ...(stageRow?.sides ?? []).map((seat) => seat.user_id)];
+  return !players.some((id) => id != null && Number(id) === Number(viewerId));
+};
+
 /** The map a game row names: every map while the results show, and only a fixed map while they are hidden,
  *  because every other map is chosen as the series plays. Null for a game that names none.
  *  @param {string} rule @param {string|null|undefined} map @param {boolean} hidden */

@@ -63,7 +63,7 @@ test('the check-in shape picks the call: the entrant row, or the next round avai
   assert.deepEqual(checkInFor(undefined), { shape: 'event', event_id: undefined, entrant_id: undefined });
 });
 
-test('the spoiler switch is off until the viewer turns it on, and forgets on the way back', () => {
+test('the spoiler switch is off until the viewer turns it on, and a turn back off is kept as their choice', () => {
   const store = new Map();
   const fake = {
     getItem: (key) => store.get(key) ?? null,
@@ -73,9 +73,29 @@ test('the spoiler switch is off until the viewer turns it on, and forgets on the
   assert.equal(hideResultsStored(fake), false);
   storeHideResults(true, fake);
   assert.equal(hideResultsStored(fake), true);
+  assert.equal(store.get('hideResults'), '1');
   storeHideResults(false, fake);
   assert.equal(hideResultsStored(fake), false);
-  assert.equal(store.size, 0);
+  assert.equal(store.get('hideResults'), '0');
+});
+
+test('a page that hides by default hides for a reader with no choice, and the reader\'s choice wins either way', () => {
+  const store = new Map();
+  const fake = { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) };
+  assert.equal(hideResultsStored(fake, true), true);
+  storeHideResults(false, fake);
+  assert.equal(hideResultsStored(fake, true), false);
+  assert.equal(hideResultsStored(fake, false), false);
+  storeHideResults(true, fake);
+  assert.equal(hideResultsStored(fake, true), true);
+  assert.equal(hideResultsStored(fake, false), true);
+});
+
+test('a browser with storage blocked reads the page\'s own default', () => {
+  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+  assert.equal(hideResultsStored(blocked), false);
+  assert.equal(hideResultsStored(blocked, true), true);
+  assert.doesNotThrow(() => storeHideResults(false, blocked));
 });
 
 test('a browser with storage blocked shows the results and swallows the write', () => {

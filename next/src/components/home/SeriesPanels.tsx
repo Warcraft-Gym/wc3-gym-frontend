@@ -7,6 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Icon } from "@/components/ui/Icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { GameReplay } from "@/components/GameReplay";
+import { SealedResult } from "@/components/SealedResult";
 import { useHideResultsSwitch } from "@/components/hide-results";
 import { PlayerName } from "@/components/PlayerName";
 import { TeamName } from "@/components/TeamName";
@@ -119,30 +120,6 @@ export function SeriesRow({
   );
 }
 
-/** The result of a series behind a button, so a reader who opened the row for something else is not told it. */
-function SealedResult({ reveal, result }: { reveal: string; result: string }) {
-  const [shown, setShown] = useState(false);
-  const text = useRef<HTMLSpanElement>(null);
-  // the button leaves with the click, so the focus moves onto the result it showed
-  useEffect(() => {
-    if (shown) text.current?.focus();
-  }, [shown]);
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-muted-foreground">Result</span>
-      {shown ? (
-        <span ref={text} tabIndex={-1} className="tnum">
-          {result}
-        </span>
-      ) : (
-        <Button variant="outline" size="xs" aria-label={reveal} onClick={() => setShown(true)}>
-          Show result
-        </Button>
-      )}
-    </div>
-  );
-}
-
 /** One recent series as one line that drops down: the day and the two sides, a mark that it has replays, and the
  *  VOD; the open part holds where it sits, its sealed result, one button per game and its page. Nothing is stored. */
 function RecentRow({ row }: { row: Row }) {
@@ -150,7 +127,8 @@ function RecentRow({ row }: { row: Row }) {
   const files = useReplayFiles(row.id);
   const panelId = useId();
   const warnId = useId();
-  const [hideResults] = useHideResultsSwitch();
+  // the series page hides by default, so only a reader who chose to show results is warned that it shows one
+  const [hideResults] = useHideResultsSwitch(true);
   const firstGame = useRef<HTMLButtonElement>(null);
   // the replay mark opened the row, so the first game takes the focus once it is drawn
   const toGames = useRef(false);

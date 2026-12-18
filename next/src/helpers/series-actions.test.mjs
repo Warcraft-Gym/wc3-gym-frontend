@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { vetoOf, actsForSeries, holdsResult, needsVeto, seriesContext, seriesEditBody, lobbyReportOf, reportOf, seriesMapLine, seriesSteps, shownGameMap } from './series-actions.mjs';
+import { vetoOf, actsForSeries, holdsResult, needsVeto, seriesContext, seriesEditBody, lobbyReportOf, reportOf, seriesMapLine, seriesSteps, shownGameMap, hidesResultByDefault } from './series-actions.mjs';
 import { mapRuleTitle } from './event-labels.mjs';
 
 const ME = 9;
@@ -209,4 +209,24 @@ test('a game hidden from the reader names only a fixed map, which was known befo
   // with the results shown every game names its map
   assert.equal(shownGameMap('veto', 'Last Refuge', false), 'Last Refuge');
   assert.equal(shownGameMap('loser', null, false), null);
+});
+
+test('a series page shows the result by default to a reader who plays in the series, on either side', () => {
+  const series = { player1_id: 7, player2_id: 8 };
+  assert.equal(hidesResultByDefault(series, 7), false);
+  assert.equal(hidesResultByDefault(series, 8), false);
+});
+
+test('a series page shows the result by default to a reader in a side\'s named roster', () => {
+  const stageRow = { sides: [{ side_no: 1, user_id: 21 }, { side_no: 2, user_id: 34 }] };
+  assert.equal(hidesResultByDefault({ player1_id: null, player2_id: null }, 34, stageRow), false);
+});
+
+test('a series page hides the result by default from a guest, an admin and any other reader', () => {
+  const series = { player1_id: 7, player2_id: 8 };
+  assert.equal(hidesResultByDefault(series, null), true);
+  // an admin who plays no side reads it hidden like anyone else
+  assert.equal(hidesResultByDefault(series, 99, { sides: [{ side_no: 1, user_id: 21 }] }), true);
+  // a page whose series has not loaded hides too, so it never draws a result first
+  assert.equal(hidesResultByDefault(null, 7), true);
 });

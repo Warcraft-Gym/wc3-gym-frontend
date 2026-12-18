@@ -4,7 +4,7 @@
 
 * **Add**: [Home](pages/member.md) draws "GNL Recent Series": the newest played series and recordings, each row sealed until the reader asks, with one download button per game the format allows. The recordings leave "GNL Upcoming Series", and both panels fold from their title.
 * **Add**: the [player page](pages/players-and-stats.md) draws a "Casts" card, the series a member cast, from `GET /users/{id}/casts`.
-* **Update**: the [series page](pages/fixtures-and-series.md) gives every reader a replay download per game and the "Hide results" switch, which also seals the games.
+* **Update**: the [series page](pages/fixtures-and-series.md) gives every reader a replay download per game and opens with the result hidden: "Show result" shows it for one visit, and the "Hide results" switch holds the reader's standing choice.
 * **Update**: a series time on Home, the upcoming list and the casts card carries its zone as a short offset after it; the line "Times in your zone" is gone.
 * **Fix**: a round card names the player to a visitor where it said "You host and ban first", and the map rule the veto decides reads "The map the veto leaves" where it printed its raw name.
 

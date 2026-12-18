@@ -9,7 +9,7 @@ import { TeamName } from "@/components/TeamName";
 import { openBlockedTimes, useMatchStore } from "@/stores";
 import { formatDateTime } from "@/helpers/datetime";
 import { record } from "@/helpers/figures.mjs";
-import { cardStatus, checkinLine, roundCards, roundEndLine, roundStateChip } from "@/helpers/rounds.mjs";
+import { cardStatus, checkinLine, playerDuties, roundCards, roundEndLine, roundStateChip } from "@/helpers/rounds.mjs";
 import { viewerZone, zoneLabel } from "@/helpers/timezone.mjs";
 import { isUnscored } from "@/helpers/season-phase.mjs";
 import { cn } from "@/lib/utils";
@@ -98,6 +98,8 @@ export function RoundCards({
   };
 
   const mine = (s: Row) => s.player1_id === player.id;
+  // only the owner's own page passes the actions, so only there does a card say "You"
+  const own = !!(seriesActions || question);
   // the other side of a series; the id is the fallback when the payload carries no player row
   const opponent = (s: Row): Row => (mine(s) ? s.player2 : s.player1) || { name: `Player ${mine(s) ? s.player2_id : s.player1_id}` };
   // the opponent's zone against the reader's, at the series time
@@ -110,11 +112,10 @@ export function RoundCards({
   // The maps of the series, read from the player's side: game 1 is the season's
   // fixed map, and each side picks the map it takes after a loss
   const maps = (s: Row): string[] => {
-    const myPick = mine(s) ? s.player1_pick_map : s.player2_pick_map;
     const theirPick = mine(s) ? s.player2_pick_map : s.player1_pick_map;
     return [
       s.match?.fixed_map && `Game 1: ${s.match.fixed_map.name}`,
-      myPick && `Your pick: ${myPick}`,
+      playerDuties(s, player, own).pick,
       theirPick && `${opponent(s).name}'s pick: ${theirPick}`,
     ].filter(Boolean);
   };
@@ -159,7 +160,7 @@ export function RoundCards({
             ) : null}
           </div>
           {/* The host bans first and hosts game one, so the card names that side */}
-          {card.series.host_player_id === player.id ? <div className="text-xs text-primary-text">You host and ban first</div> : null}
+          {playerDuties(card.series, player, own).host ? <div className="text-xs text-primary-text">{playerDuties(card.series, player, own).host}</div> : null}
           {/* The action bar names the booked time for a viewer who acts on it */}
           {!seriesActions ? <div className={CAPTION}>{formatDateTime(card.series.date_time)}</div> : null}
           {opponentZone(card.series) ? <div className={CAPTION}>{opponentZone(card.series)}</div> : null}

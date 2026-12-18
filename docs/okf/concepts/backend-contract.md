@@ -4,7 +4,7 @@ title: The backend contract, as consumed here
 description: What this app relies on from the wc3-gym-backend API, named by route and field, and where those reliances live in the code.
 resource: ../../../next/src/stores
 tags: [stores]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T05:49:00Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-18T16:00:00Z }
 sources:
   - id: stores
     resource: ../../../next/src/stores
@@ -53,7 +53,7 @@ A user row carries `tags`: a list of `{id, tag, verified, active, source, first_
 | `player` | `/users`, `/users?no_discord=true`, `/users?tag_source=claim`, `/users/{id}`, `/users/me/tags`, `/users/me/tags/{tag_id}`, `/users/me/tags/{tag_id}/active`, `/users/{id}/tags/{tag_id}/move`, `/users/{id}/merge`, `/users/{id}/ban`, `/users/{id}/history`, `/users/{id}/w3c-sync`, `/users/{id}/ladder`, `/users/search`, `/user-info`, `/signup`, `/users/me/bnet/start`, `/users/me/bnet/finish`, `/users/me/prompts`, `/users/me/prompts/{id}` |
 | `team` | `/leagues/{league_id}/teams`, `/leagues/{league_id}/teams/basic`, `/leagues/{league_id}/teams/{id}`, `/events/{event_id}/teams`, `/events/{event_id}/teams/basic`, `/events/{event_id}/teams/{id}`, `/players`, `/captains`, `/availability`, `/ladder-sync`, `/image` |
 | `match` | `/matches`, `/matches/{id}`, `/matches/{id}/replays`, `/player-series/{id}/replays/{game}/move/{to_game}`, `/matches/search`, `/draft-series...`, `/draft-series/{id}/promote` |
-| `series` | `/series`, `/series/{id}`, `/series/{id}/result`, `/series/{id}/casts...`, `/casts/last`, `/events/{event_id}/series` (bare, or filtered by `match_id`, `player_id` or `is_fantasy_match`), `/home/series`, `/home/series/upcoming`, `/users/{a}/meetings/{b}`, `/draft-series...`, `/matches/{id}/draft-board` |
+| `series` | `/series`, `/series/{id}`, `/series/{id}/result`, `/series/{id}/casts...`, `/casts/last`, `/events/{event_id}/series` (bare, or filtered by `match_id`, `player_id` or `is_fantasy_match`), `/home/series`, `/home/series/upcoming`, `/users/{id}/casts`, `/series/{id}/replays`, `/users/{a}/meetings/{b}`, `/draft-series...`, `/matches/{id}/draft-board` |
 | no store: called from a view or a component | `/series/{id}/games`, `/cup-series/{id}`, `/cup-series/{id}/games`, `/cup-series/{id}/report`, `/cup-series/{id}/veto`, `/cup-series/{id}/result`, `/player-series`, `/player-series/{id}`, `/player-series/{id}/veto`, `/player-series/{id}/replays/{game}/upload-url`, `/player-series/{id}/free-time` |
 | `availability` | `/player-availability`, `/player-blocks...`, `/events/{event_id}/teams/{team_id}/availability` |
 | `map` | `/maps?limit=500`, `/maps/{id}`, `/maps/ladder-import`, `/maps/sources`, `/maps/sources/{key}`, `/maps/{id}/image` |

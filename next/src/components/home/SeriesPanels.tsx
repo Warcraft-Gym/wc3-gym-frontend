@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/Icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GameReplay } from "@/components/GameReplay";
+import { useHideResultsSwitch } from "@/components/hide-results";
 import { PlayerName } from "@/components/PlayerName";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, gameFile, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen, seriesZone } from "@/helpers/home-hub.mjs";
-import { useReplayFiles, type ReplayFiles } from "@/hooks/replay-files";
+import { captainRow, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen, seriesZone } from "@/helpers/home-hub.mjs";
+import { useReplayFiles } from "@/hooks/replay-files";
 import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -117,16 +119,6 @@ export function SeriesRow({
   );
 }
 
-// A file starts through a temporary link; the stored file names itself an attachment, so the page stays
-const startDownload = (url: string) => {
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-};
-
 /** The result of a series behind a button, so a reader who opened the row for something else is not told it. */
 function SealedResult({ reveal, result }: { reveal: string; result: string }) {
   const [shown, setShown] = useState(false);
@@ -151,47 +143,6 @@ function SealedResult({ reveal, result }: { reveal: string; result: string }) {
   );
 }
 
-/** One game of the series as a button that reads alike whether or not it has a file, because a count of files
- *  tells the score; a click downloads the file, or puts the Discord card's words for a missing one in its place. */
-function GameReplay({ row, game, files, buttonRef }: { row: Row; game: number; files: ReplayFiles; buttonRef?: React.Ref<HTMLButtonElement> }) {
-  const [waiting, setWaiting] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const noteRef = useRef<HTMLSpanElement>(null);
-  // the button leaves when its game has no file, so the focus moves onto the words in its place
-  useEffect(() => {
-    if (note) noteRef.current?.focus();
-  }, [note]);
-  const pick = async () => {
-    if (waiting) return;
-    setWaiting(true);
-    const replays = await files.read();
-    setWaiting(false);
-    if (!replays) return;
-    const found = gameFile(row, game, replays);
-    if (found.url) startDownload(found.url);
-    else setNote(found.note);
-  };
-  if (note) {
-    return (
-      <span ref={noteRef} tabIndex={-1} className="text-xs text-muted-foreground">
-        Game {game} · {note}
-      </span>
-    );
-  }
-  return (
-    <Button ref={buttonRef} variant="outline" size="xs" aria-busy={waiting || undefined} onClick={pick}>
-      {waiting ? (
-        <span className="text-muted-foreground">Loading</span>
-      ) : (
-        <>
-          <Icon name="mdi-download" />
-          Game {game}
-        </>
-      )}
-    </Button>
-  );
-}
-
 /** One recent series as one line that drops down: the day and the two sides, a mark that it has replays, and the
  *  VOD; the open part holds where it sits, its sealed result, one button per game and its page. Nothing is stored. */
 function RecentRow({ row }: { row: Row }) {
@@ -199,6 +150,7 @@ function RecentRow({ row }: { row: Row }) {
   const files = useReplayFiles(row.id);
   const panelId = useId();
   const warnId = useId();
+  const [hideResults] = useHideResultsSwitch();
   const firstGame = useRef<HTMLButtonElement>(null);
   // the replay mark opened the row, so the first game takes the focus once it is drawn
   const toGames = useRef(false);
@@ -260,14 +212,17 @@ function RecentRow({ row }: { row: Row }) {
                 {files.failed ? <span className="text-xs text-muted-foreground">Could not be loaded.</span> : null}
               </div>
             ) : null}
+            {/* the series page hides the result too while the reader's switch is on, so only an open page gets the warning */}
             <div className="flex flex-wrap items-baseline gap-x-1.5">
-              <Link href={`/series/${row.id}`} aria-describedby={warnId}>
+              <Link href={`/series/${row.id}`} aria-describedby={hideResults ? undefined : warnId}>
                 Open series
               </Link>
-              <span className="text-xs text-muted-foreground">
-                <span aria-hidden="true">· </span>
-                <span id={warnId}>shows the result</span>
-              </span>
+              {hideResults ? null : (
+                <span className="text-xs text-muted-foreground">
+                  <span aria-hidden="true">· </span>
+                  <span id={warnId}>shows the result</span>
+                </span>
+              )}
             </div>
           </div>
         ) : null}

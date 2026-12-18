@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { vetoOf, actsForSeries, holdsResult, needsVeto, seriesContext, seriesEditBody, lobbyReportOf, reportOf, seriesMapLine, seriesSteps } from './series-actions.mjs';
+import { vetoOf, actsForSeries, holdsResult, needsVeto, seriesContext, seriesEditBody, lobbyReportOf, reportOf, seriesMapLine, seriesSteps, shownGameMap } from './series-actions.mjs';
+import { mapRuleTitle } from './event-labels.mjs';
 
 const ME = 9;
 const OPEN = { id: 12, player1_id: ME, player2_id: 4, player1_score: null, player2_score: null };
@@ -193,4 +194,19 @@ test('a team lobby offers its places to every player of a seated team', () => {
   };
   assert.equal(lobbyReportOf(lobby, { id: 8 }), 'report');
   assert.equal(lobbyReportOf(lobby, { id: 13 }), null);
+});
+
+test('a decider game with no map yet reads the decider the way its rule title does', () => {
+  assert.equal(seriesMapLine('decider,loser,loser', [{ map: null, winner: null }]), 'Game 1 map: the map the veto leaves');
+  assert.equal(seriesMapLine('decider,loser,loser', [{ map: null, winner: null }]).endsWith(mapRuleTitle('decider').toLowerCase()), true);
+});
+
+test('a game hidden from the reader names only a fixed map, which was known before the series', () => {
+  assert.equal(shownGameMap('fixed', 'Echo Isles', true), 'Echo Isles');
+  assert.equal(shownGameMap('veto', 'Last Refuge', true), null);
+  assert.equal(shownGameMap('loser', 'Twisted Meadows', true), null);
+  assert.equal(shownGameMap('decider', 'Concealed Hill', true), null);
+  // with the results shown every game names its map
+  assert.equal(shownGameMap('veto', 'Last Refuge', false), 'Last Refuge');
+  assert.equal(shownGameMap('loser', null, false), null);
 });

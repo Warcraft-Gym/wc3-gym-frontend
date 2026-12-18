@@ -153,6 +153,12 @@ export const ROUND_END_ZONES = [
 // The word for a stored value, or the value itself when the list does not name it
 export const titleOf = (items, value) => items.find((item) => item.value === value)?.title || value || '—';
 
+// A cup's game 1 plays the decider, which no season offers, so it reads beside the season's four rules and is never an option
+const SHOWN_RULES = [...MAP_RULES, { value: 'decider', title: 'The map the veto leaves' }];
+
+/** The words a map rule reads under wherever a rule is shown; the season's rule select offers MAP_RULES alone. */
+export const mapRuleTitle = (rule) => titleOf(SHOWN_RULES, rule);
+
 // A blank text field is no value at all, and a blank number field is not a zero
 export const text = (value) => (value ? String(value).trim() : '') || null;
 

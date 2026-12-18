@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { toneClass } from "@/components/ui/tone";
+import { useHideResults } from "@/components/hide-results";
 import { SeriesBox } from "@/components/SeriesBox";
 import { fixtureRows, fixtureScore } from "@/helpers/fixture.mjs";
 import { cn } from "@/lib/utils";
@@ -29,15 +30,19 @@ export function FixtureSeries({
 }) {
   const rows: Row[] = fixtureRows(series);
   const score: number[] = fixtureScore(series);
+  // the reader's "Hide results" hides the fixture score; each box hides its own
+  const hidden = useHideResults();
 
   return (
     <Card className={cn("card gap-0 py-0", className)}>
       <CardHeader className="p-4">
         <CardTitle className="flex items-center gap-3">
           <span>Series</span>
-          <span className="tnum ml-auto text-base font-bold">
-            {score[0]} – {score[1]}
-          </span>
+          {hidden ? null : (
+            <span className="tnum ml-auto text-base font-bold">
+              {score[0]} – {score[1]}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <div className="flex flex-col gap-3 p-3">

@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { TapTooltip } from "@/components/ui/TapTooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth, useSeriesStore } from "@/stores";
-import { PLATFORM_ICONS, PLATFORM_NAMES, linkAdvice, onNow, platformOf } from "@/helpers/casts.mjs";
+import { PLATFORM_ICONS, PLATFORM_NAMES, linkAdvice, linkOk, onNow, platformOf } from "@/helpers/casts.mjs";
 import { isUnscored } from "@/helpers/season-phase.mjs";
 import { cn } from "@/lib/utils";
 
@@ -63,10 +63,7 @@ export function CastChips({ series }: { series: CastSeries }) {
   const scored = !isUnscored(series);
   const canEdit = (cast: Cast) => auth.isAdmin || cast.user_id === myId;
 
-  // The session's own channels, in the order the profile asks for them
-  const myChannels = ([["twitch", auth.me?.user?.twitch_url], ["youtube", auth.me?.user?.youtube_url]] as [Platform, string | null][])
-    .filter(([, url]) => url)
-    .map(([platform, url]) => ({ platform, url: url as string }));
+  const myTwitch: string | null | undefined = auth.me?.user?.twitch_url;
 
   const [dialog, setDialog] = useState(false);
   const [editing, setEditing] = useState<Cast | null>(null); // the cast being edited; null on a claim
@@ -79,6 +76,14 @@ export function CastChips({ series }: { series: CastSeries }) {
   const copy = editing ? COPY[field] : scored ? COPY.addVod : COPY.claim;
   const advice =
     editing && field === "vod" && !url.trim() ? "Leave this blank to remove your VOD." : linkAdvice(url, field !== "channel");
+  // A link the backend refuses is never sent; a blank field only removes a VOD
+  const canSave = !saving && (url.trim() ? linkOk(url, field !== "channel") : field === "vod");
+
+  // New text is a new try, so the hint answers again in place of the last error
+  function type(text: string) {
+    setUrl(text);
+    setError("");
+  }
 
   async function claim() {
     setEditing(null);
@@ -88,11 +93,11 @@ export function CastChips({ series }: { series: CastSeries }) {
     setDialog(true);
   }
 
-  function edit(cast: Cast, which: "channel" | "vod") {
+  function edit(cast: Cast, which: typeof field) {
     setEditing(cast);
     setField(which);
     setError("");
-    setUrl(cast[which === "vod" ? "vod_url" : "channel_url"] || "");
+    setUrl(cast[which === "channel" ? "channel_url" : "vod_url"] || "");
     setDialog(true);
   }
 
@@ -103,7 +108,7 @@ export function CastChips({ series }: { series: CastSeries }) {
       const { id } = series;
       // A VOD claim streams nothing, so the video page is its channel too
       if (!editing) setSaved(await seriesStore.claimSeries(id, url, scored ? url : null));
-      else if (field === "vod") setSaved(await seriesStore.setCastVod(id, editing.id, url.trim() || null));
+      else if (field !== "channel") setSaved(await seriesStore.setCastVod(id, editing.id, url.trim() || null));
       else setSaved(await seriesStore.updateCast(id, editing.id, url));
       setDialog(false);
     } catch (e) {
@@ -134,7 +139,7 @@ export function CastChips({ series }: { series: CastSeries }) {
         canEdit(cast) ? (
           <DropdownMenu key={cast.id}>
             <DropdownMenuTrigger nativeButton={false} render={<Badge className={cn("cursor-pointer", chipClass)} />}>{chipBody(cast)}</DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="w-auto whitespace-nowrap">
               {cast.vod_url ? (
                 <DropdownMenuItem render={<a href={cast.vod_url} target="_blank" rel="noopener" />}>
                   <Icon name="mdi-play" />
@@ -149,9 +154,9 @@ export function CastChips({ series }: { series: CastSeries }) {
                 <Icon name="mdi-pencil" />
                 Change channel
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => edit(cast, "vod")}>
-                <Icon name="mdi-movie-open" />
-                Change VOD
+              <DropdownMenuItem onClick={() => edit(cast, cast.vod_url ? "vod" : "addVod")}>
+                <Icon name={cast.vod_url ? "mdi-movie-open" : "mdi-movie-plus"} />
+                {cast.vod_url ? "Change VOD" : "Add VOD"}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => unclaim(cast)}>
                 <Icon name="mdi-close" />
@@ -191,25 +196,23 @@ export function CastChips({ series }: { series: CastSeries }) {
                   rows={1}
                   value={url}
                   placeholder={copy.placeholder}
-                  onChange={(event) => setUrl(event.target.value)}
+                  onChange={(event) => type(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") {
                       event.preventDefault();
-                      save();
+                      if (canSave) save();
                     }
                   }}
                 />
               </div>
             </Field>
-            {/* The channels off the profile, one tap each, so a regular caster types nothing */}
-            {!editing && field === "channel" && myChannels.length ? (
-              <div className="mt-3 flex gap-2">
-                {myChannels.map((channel) => (
-                  <Button key={channel.platform} size="xs" variant="secondary" onClick={() => setUrl(channel.url)}>
-                    <Icon name={PLATFORM_ICONS[channel.platform]} />
-                    {PLATFORM_NAMES[channel.platform]}
-                  </Button>
-                ))}
+            {/* The profile's Twitch channel in one tap; a YouTube cast is the stream's own link, which no profile holds */}
+            {!editing && field === "channel" && myTwitch ? (
+              <div className="mt-3 flex">
+                <Button size="xs" variant="secondary" onClick={() => type(myTwitch)}>
+                  <Icon name={PLATFORM_ICONS.twitch} />
+                  {PLATFORM_NAMES.twitch}
+                </Button>
               </div>
             ) : null}
           </div>
@@ -217,7 +220,7 @@ export function CastChips({ series }: { series: CastSeries }) {
             <Button variant="ghost" onClick={() => setDialog(false)}>
               Cancel
             </Button>
-            <Button onClick={save} disabled={saving || (!editing && !url.trim())}>
+            <Button onClick={save} disabled={!canSave}>
               {saving ? <Icon name="mdi-loading mdi-spin" /> : null}
               {copy.confirm}
             </Button>

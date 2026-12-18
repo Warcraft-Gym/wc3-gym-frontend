@@ -295,7 +295,15 @@ export function HomeView() {
             onSchedule={(series) => scheduleDialog.current?.open(series)}
             onReport={(series) => reportDialog.current?.open(series)}
           />
-          <NextMatches rows={hub?.next ?? []} fixtures={drafts.others} loading={loading} failed={!hub} order={PANEL_ORDER.next} />
+          <NextMatches
+            rows={hub?.next ?? []}
+            casts={hub?.casts_upcoming ?? []}
+            vods={hub?.casts_recent ?? []}
+            fixtures={drafts.others}
+            loading={loading}
+            failed={!hub}
+            order={PANEL_ORDER.next}
+          />
           {/* drawn once its reads say it has something to offer, so it never shows and then vanishes */}
           {fantasy.state ? (
             <FantasyPanel state={fantasy.state} rows={fantasy.rows} loading={false} order={PANEL_ORDER.fantasy} onBet={setBetSeries} />

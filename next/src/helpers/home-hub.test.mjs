@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, rowContext, seasonFixtures, seasonState, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, playedDay, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
 
 test('on a phone the own season and the own events come first, then the upcoming series and events, then fantasy', () => {
   assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 });
@@ -255,4 +255,35 @@ test("a team match names the other team, how far its series are, and the match p
   assert.equal(teamMatch({ ...fixture, published: 4, played: 1 }, 4).status, '4 of 4 published · 1 played');
   assert.equal(teamMatch({ ...fixture, published: 4, played: 4 }, 4).status, '4 of 4 published · all played');
   assert.equal(teamMatch(null, 4), null);
+});
+
+test('the cast series lead Upcoming Series and the next series fill the five places, none of them twice', () => {
+  const next = [1, 2, 3, 4, 5].map((id) => ({ id }));
+  const casts = [{ id: 2 }, { id: 7 }];
+  const vods = [{ id: 30 }, { id: 20 }];
+  const groups = seriesGroups(next, casts, vods);
+  assert.deepEqual(groups.casts.map((row) => row.id), [2, 7]);
+  assert.deepEqual(groups.next.map((row) => row.id), [1, 3, 4]);
+  assert.deepEqual(groups.vods.map((row) => row.id), [30, 20]);
+});
+
+test('with no cast series the next group is the first five next series', () => {
+  const next = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
+  assert.deepEqual(seriesGroups(next), { casts: [], next: next.slice(0, 5), vods: [] });
+  assert.deepEqual(seriesGroups(), { casts: [], next: [], vods: [] });
+});
+
+test('a cast series past the cast group stays in the next group with its cast', () => {
+  const next = [1, 2, 3, 4, 5].map((id) => ({ id, cast: { name: 'Caster', url: 'https://twitch.tv/caster' } }));
+  const groups = seriesGroups(next, next.slice(0, 3), []);
+  assert.deepEqual(groups.next.map((row) => row.id), [4, 5]);
+  assert.equal(groups.next[0].cast.name, 'Caster');
+});
+
+test('a recording reads the day it was played, with the year once it is not this year', () => {
+  const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
+  const at = (value) => DateTime.fromISO(value, { zone: 'utc' }).toLocal();
+  assert.equal(playedDay({ date_time: '2026-12-12T12:00:00Z' }, now), at('2026-12-12T12:00:00Z').toFormat('ccc d LLL'));
+  assert.equal(playedDay({ date_time: '2025-06-14T12:00:00Z' }, now), at('2025-06-14T12:00:00Z').toFormat('ccc d LLL yyyy'));
+  assert.equal(playedDay({ date_time: null, player1_score: 2, player2_score: 1 }, now), 'Not recorded');
 });

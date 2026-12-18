@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
@@ -7,15 +8,18 @@ import { Icon } from "@/components/ui/Icon";
 import { PlayerName } from "@/components/PlayerName";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
-import { PLATFORM_ICONS, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, rowContext, seriesWhen } from "@/helpers/home-hub.mjs";
+import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
+import { captainRow, playedDay, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
 import { gmt } from "@/helpers/timezone.mjs";
+import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
 
-// The panel shows five series at most; "All upcoming" holds the rest
-const MAX_NEXT = 5;
+// A group's label, the quiet sub-heading of a card
+const LABEL = "mt-3 block text-xs font-medium text-muted-foreground first:mt-0";
+// The clock moves the "on now" window, so a chip reads it again every minute
+const TICK = 60 * 1000;
 
 /** The two sides of a home series row: the players, the teams that field them, or "To be decided". */
 export function Versus({ row }: { row: Row }) {
@@ -40,17 +44,90 @@ export function Versus({ row }: { row: Row }) {
 type Platform = keyof typeof PLATFORM_ICONS;
 const castIcon = (url: string | null | undefined) => PLATFORM_ICONS[platformOf(url) as Platform] || "mdi-video-outline";
 
-/** The caster who claimed a row, as a chip that opens the stream. */
-const CastChip = ({ cast }: { cast: Row }) => (
-  <Badge variant="outline" render={<a href={cast.url} target="_blank" rel="noopener noreferrer" />} className="text-primary-text no-underline">
-    <Icon name={castIcon(cast.url)} />
-    {cast.name}
-  </Badge>
-);
+/** The caster of a row as a chip that opens the stream, or the VOD behind a play icon; red while the series is on now. */
+function CastChip({ row, vod = false, className }: { row: Row; vod?: boolean; className?: string }) {
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const read = () => setLive(onNow({ ...row, casts: [row.cast] }));
+    read();
+    const timer = setInterval(read, TICK);
+    return () => clearInterval(timer);
+  }, [row]);
+  return (
+    <Badge
+      render={<a href={row.cast.url} target="_blank" rel="noopener noreferrer" />}
+      className={cn("no-underline", live ? "bg-error text-on-error" : "bg-primary/15 text-primary-text", className)}
+    >
+      {vod ? <Icon name="mdi-play" /> : null}
+      <Icon name={castIcon(row.cast.url)} />
+      {row.cast.name}
+      {live ? " · on now" : null}
+    </Badge>
+  );
+}
 
-/** The next series of the whole app, and, for a captain, the fixtures of other events he still has
- *  to draft; the current season's fixtures sit on their rounds in My Season. */
-export function NextMatches({ rows, fixtures, loading, failed, order }: { rows: Row[]; fixtures: Row[]; loading: boolean; failed?: boolean; order: number }) {
+/** One series still to play: its time, its caster, where it sits, its teams and its two sides. */
+function SeriesRow({ row }: { row: Row }) {
+  return (
+    <div className={ROW}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
+          {seriesWhen(row)}
+        </Link>
+        {row.cast ? <CastChip row={row} /> : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        <span>{rowContext(row)}</span>
+        {row.team1 && row.team2 ? (
+          <span className="flex min-w-0 items-center gap-2">
+            <TeamName team={row.team1} />
+            <span>vs</span>
+            <TeamName team={row.team2} />
+          </span>
+        ) : null}
+      </div>
+      <Versus row={row} />
+    </div>
+  );
+}
+
+/** One recorded series: the day it was played, its two sides and its VOD, and never its result. */
+function VodRow({ row }: { row: Row }) {
+  return (
+    <div className={ROW}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
+          {playedDay(row)}
+        </Link>
+        <CastChip row={row} vod className="ml-auto" />
+      </div>
+      <Versus row={row} />
+    </div>
+  );
+}
+
+/** The next series of the whole app, the cast ones first, then the newest recordings; for a captain, first the
+ *  fixtures of other events he still has to draft; the current season's fixtures sit on their rounds in My Season. */
+export function NextMatches({
+  rows,
+  casts,
+  vods,
+  fixtures,
+  loading,
+  failed,
+  order,
+}: {
+  rows: Row[];
+  casts: Row[];
+  vods: Row[];
+  fixtures: Row[];
+  loading: boolean;
+  failed?: boolean;
+  order: number;
+}) {
+  const groups = seriesGroups(rows, casts, vods);
+  // the rows that print a time; a recording prints its day
+  const timed = groups.casts.length + groups.next.length;
   return (
     <HomePanel
       icon="mdi-clock-outline"
@@ -87,33 +164,24 @@ export function NextMatches({ rows, fixtures, loading, failed, order }: { rows: 
               </div>
             );
           })}
-          {rows.slice(0, MAX_NEXT).map((row) => (
-            <div key={row.id} className={ROW}>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
-                  {seriesWhen(row)}
-                </Link>
-                {row.cast ? <CastChip cast={row.cast} /> : null}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                <span>{rowContext(row)}</span>
-                {row.team1 && row.team2 ? (
-                  <span className="flex min-w-0 items-center gap-2">
-                    <TeamName team={row.team1} />
-                    <span>vs</span>
-                    <TeamName team={row.team2} />
-                  </span>
-                ) : null}
-              </div>
-              <Versus row={row} />
-            </div>
+          {groups.casts.length ? <span className={LABEL}>Casts</span> : null}
+          {groups.casts.map((row) => (
+            <SeriesRow key={row.id} row={row} />
           ))}
-          {rows.length || fixtures.length ? null : failed ? (
+          {groups.casts.length && groups.next.length ? <span className={LABEL}>Next</span> : null}
+          {groups.next.map((row) => (
+            <SeriesRow key={row.id} row={row} />
+          ))}
+          {groups.vods.length ? <span className={LABEL}>Recent VODs</span> : null}
+          {groups.vods.map((row) => (
+            <VodRow key={row.id} row={row} />
+          ))}
+          {timed || groups.vods.length || fixtures.length ? null : failed ? (
             <Quiet>Could not be loaded.</Quiet>
           ) : (
             <p className="text-sm">No series is booked. A booked time shows here as soon as two players agree one.</p>
           )}
-          {rows.length ? <Quiet>Times in your zone, {gmt(DateTime.local().offset)}</Quiet> : null}
+          {timed ? <Quiet>Times in your zone, {gmt(DateTime.local().offset)}</Quiet> : null}
         </>
       )}
     </HomePanel>

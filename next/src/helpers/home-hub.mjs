@@ -1,4 +1,4 @@
-// The pure parts of the home hub: the panel order, the member's season and rounds, the captain row, and the events side.
+// The pure parts of the home hub: the panel order, the member's season and rounds, the captain row, the series groups, and the events side.
 import { DateTime } from 'luxon';
 import { record } from './figures.mjs';
 import { local, timeMissing } from './schedule.mjs';
@@ -118,6 +118,30 @@ export const seriesWhen = (row, now = DateTime.now()) => {
   if (!row?.date_time) return timeMissing(row, 'No time booked');
   const at = local(row.date_time);
   return at < now ? `Started ${at.toFormat('HH:mm')}` : at.toFormat('ccc d LLL, HH:mm');
+};
+
+/** The day a recorded series was played on the reader's clock, "Sat 12 Dec", with the year when it is not this year.
+ *  @param {any} row @param {*} [now] */
+export const playedDay = (row, now = DateTime.now()) => {
+  if (!row?.date_time) return timeMissing(row, 'No time booked');
+  const at = local(row.date_time);
+  return at.toFormat(at.year === now.year ? 'ccc d LLL' : 'ccc d LLL yyyy');
+};
+
+// Upcoming Series shows five series at most; "All upcoming" holds the rest
+const MAX_NEXT = 5;
+
+/** The groups of Upcoming Series: the cast series to play, then the next series that group does not hold,
+ *  five in all, then the newest recordings. Each list keeps the order the GET /home/series answer serves.
+ *  @param {any[]} [next] @param {any[]} [castsUpcoming] @param {any[]} [castsRecent] */
+export const seriesGroups = (next = [], castsUpcoming = [], castsRecent = []) => {
+  const casts = castsUpcoming.slice(0, MAX_NEXT);
+  const cast = new Set(casts.map((row) => Number(row.id)));
+  return {
+    casts,
+    next: next.filter((row) => !cast.has(Number(row.id))).slice(0, MAX_NEXT - casts.length),
+    vods: castsRecent,
+  };
 };
 
 /** Where the member stands in the current season, from its /me seasons row: on a team ('playing'),

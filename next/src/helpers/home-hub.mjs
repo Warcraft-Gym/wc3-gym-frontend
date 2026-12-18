@@ -7,6 +7,7 @@ import { isUnscored } from './season-phase.mjs';
 import { isLobby } from './stage-view.mjs';
 import { myNight } from './koth.mjs';
 import { modeLabel } from './event-labels.mjs';
+import { gmt } from './timezone.mjs';
 
 /** The CSS order of each Home panel. One order drives both layouts: the phone stack, and the panels
  *  inside each desktop column, where the GNL panels stand on the left and the events on the right.
@@ -118,6 +119,15 @@ export const seriesWhen = (row, now = DateTime.now()) => {
   if (!row?.date_time) return timeMissing(row, 'No time booked');
   const at = local(row.date_time);
   return at < now ? `Started ${at.toFormat('HH:mm')}` : at.toFormat('ccc d LLL, HH:mm');
+};
+
+/** The zone a series time reads in, as its offset at the series' own instant, "GMT+1", "GMT−3:30" or "GMT",
+ *  so daylight saving moves it with the date; '' for a row with no time.
+ *  @param {any} row @param {string} [zone] the reader's zone, else the zone of this browser */
+export const seriesZone = (row, zone) => {
+  if (!row?.date_time) return '';
+  const at = zone ? local(row.date_time).setZone(zone) : local(row.date_time);
+  return at.isValid ? gmt(at.offset) : '';
 };
 
 /** The day a recorded series was played on the reader's clock, "Sat 12 Dec", with the year when it is not this year.

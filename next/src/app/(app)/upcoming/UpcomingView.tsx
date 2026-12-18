@@ -7,10 +7,9 @@ import { CastChips, type CastSeries } from "@/components/CastChips";
 import { PageHeader } from "@/components/PageHeader";
 import { TeamName } from "@/components/TeamName";
 import { Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
-import { Versus } from "@/components/home/SeriesPanels";
+import { Versus, Zone } from "@/components/home/SeriesPanels";
 import { rowContext } from "@/helpers/home-hub.mjs";
 import { local, scheduleDays } from "@/helpers/schedule.mjs";
-import { gmt } from "@/helpers/timezone.mjs";
 import { useSeriesStore } from "@/stores";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -76,6 +75,7 @@ export function UpcomingView() {
                       <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
                         {timeOf(row)}
                       </Link>
+                      <Zone row={row} />
                       <span className="text-sm text-muted-foreground">{rowContext(row)}</span>
                       <span className="ml-auto">
                         <CastChips series={row as CastSeries} />
@@ -96,7 +96,6 @@ export function UpcomingView() {
           ))}
         </div>
       )}
-      {days.length ? <Quiet>Times in your zone, {gmt(DateTime.local().offset)}</Quiet> : null}
     </>
   );
 }

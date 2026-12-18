@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, gameFile, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, gameFile, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, seriesZone, teamMatch, upcomingEvents } from './home-hub.mjs';
 
 test('on a phone the own season and the own events come first, then the upcoming and the recent series, the events, then fantasy', () => {
   assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 });
@@ -147,6 +147,26 @@ test('a home series row names its league once', () => {
   assert.equal(rowContext({ league: 'GNL', event: 'GNL S18', round: 'Round 1' }), 'GNL S18 · Round 1');
   assert.equal(rowContext({ event: 'Autumn Cup', stage: 'Group stage', round: 'Round 2' }), 'Autumn Cup · Group stage · Round 2');
   assert.equal(rowContext({}), '');
+});
+
+test('a series time carries the offset of its own instant, so daylight saving gives July and December two zones', () => {
+  const july = { date_time: '2026-07-15T18:00:00Z' };
+  const december = { date_time: '2026-12-15T18:00:00Z' };
+  assert.equal(seriesZone(july, 'Europe/London'), 'GMT+1');
+  assert.equal(seriesZone(december, 'Europe/London'), 'GMT');
+  assert.equal(seriesZone(july, 'America/New_York'), 'GMT−4');
+  assert.equal(seriesZone(december, 'America/New_York'), 'GMT−5');
+});
+
+test('a series time in a half-hour zone keeps its minutes', () => {
+  assert.equal(seriesZone({ date_time: '2026-12-15T18:00:00Z' }, 'Asia/Kolkata'), 'GMT+5:30');
+  assert.equal(seriesZone({ date_time: '2026-12-15T18:00:00Z' }, 'America/St_Johns'), 'GMT−3:30');
+});
+
+test('a row with no time carries no zone', () => {
+  assert.equal(seriesZone({ date_time: null, player1_score: 2, player2_score: 0 }, 'Europe/London'), '');
+  assert.equal(seriesZone({}, 'Asia/Kolkata'), '');
+  assert.equal(seriesZone(null), '');
 });
 
 test('a scored series with no time never had one written down', () => {

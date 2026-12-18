@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,9 +10,8 @@ import { PlayerName } from "@/components/PlayerName";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, gameFile, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
+import { captainRow, gameFile, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen, seriesZone } from "@/helpers/home-hub.mjs";
 import { useReplayFiles, type ReplayFiles } from "@/hooks/replay-files";
-import { gmt } from "@/helpers/timezone.mjs";
 import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -88,7 +86,13 @@ function RowContext({ row }: { row: Row }) {
   );
 }
 
-/** One series: its time and its caster, where it sits and its teams, then its two sides; Home's row unless a caller passes its own time and chip. */
+/** The zone a series time reads in, set quietly right after the time; nothing for a row with no time. */
+export function Zone({ row }: { row: Row }) {
+  const zone = seriesZone(row);
+  return zone ? <span className="tnum text-xs text-muted-foreground">{zone}</span> : null;
+}
+
+/** One series: its time and its zone and its caster, where it sits and its teams, then its two sides; Home's row unless a caller passes its own time and chip. */
 export function SeriesRow({
   row,
   when = seriesWhen(row),
@@ -104,6 +108,7 @@ export function SeriesRow({
         <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
           {when}
         </Link>
+        <Zone row={row} />
         {chip}
       </div>
       <RowContext row={row} />
@@ -370,9 +375,7 @@ export function NextMatches({
             <Quiet>Could not be loaded.</Quiet>
           ) : (
             <p className="text-sm">No series is booked. A booked time shows here as soon as two players agree one.</p>
-          )}
-          {timed ? <Quiet>Times in your zone, {gmt(DateTime.local().offset)}</Quiet> : null}
-        </>
+          )}        </>
       )}
     </HomePanel>
   );

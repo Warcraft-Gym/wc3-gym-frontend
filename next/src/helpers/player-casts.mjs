@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import { local, timeMissing } from './schedule.mjs';
+import { isUnscored } from './season-phase.mjs';
 
 // One read of a member's casts holds this many series; the backend takes 1 to 50
 export const CASTS_PAGE = 20;
@@ -10,12 +11,14 @@ export const CASTS_PAGE = 20;
 /** @type {Casts} */
 export const NO_CASTS = { rows: [], offset: 0, total: null, more: false };
 
-/** When a cast row reads: its local day and time in the Home row's form, with the year when it is not this year.
+/** When a cast row reads, in the Home rows' forms: a series still to play gives its local day and time, a
+ *  played one its day alone, each with the year when it is not this year.
  *  @param {any} row @param {*} [now] */
 export const castWhen = (row, now = DateTime.now()) => {
   if (!row?.date_time) return timeMissing(row, 'No time booked');
   const at = local(row.date_time);
-  return at.toFormat(at.year === now.year ? 'ccc d LLL, HH:mm' : 'ccc d LLL yyyy, HH:mm');
+  const day = at.year === now.year ? 'ccc d LLL' : 'ccc d LLL yyyy';
+  return at.toFormat(isUnscored(row) ? `${day}, HH:mm` : day);
 };
 
 /** The card after one more page: the offset moves by what the read answered, a series already shown is

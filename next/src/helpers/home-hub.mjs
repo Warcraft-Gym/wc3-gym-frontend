@@ -122,10 +122,11 @@ export const seriesWhen = (row, now = DateTime.now()) => {
 };
 
 /** The zone a series time reads in, as its offset at the series' own instant, "GMT+1", "GMT−3:30" or "GMT",
- *  so daylight saving moves it with the date; '' for a row with no time.
+ *  so daylight saving moves it with the date; '' for a row with no time and for a played series, which prints its day alone.
  *  @param {any} row @param {string} [zone] the reader's zone, else the zone of this browser */
 export const seriesZone = (row, zone) => {
-  if (!row?.date_time) return '';
+  // a played series prints its day alone, and a day carries no zone
+  if (!row?.date_time || !isUnscored(row)) return '';
   const at = zone ? local(row.date_time).setZone(zone) : local(row.date_time);
   return at.isValid ? gmt(at.offset) : '';
 };

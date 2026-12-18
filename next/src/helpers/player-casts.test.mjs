@@ -11,6 +11,9 @@ test('a cast row reads its day and time, past or not, and the year only when it 
   assert.equal(castWhen({ date_time: '2026-12-12T19:00:00Z' }, now), at('2026-12-12T19:00:00Z').toFormat('ccc d LLL, HH:mm'));
   assert.equal(castWhen({ date_time: '2026-12-20T19:00:00Z' }, now), at('2026-12-20T19:00:00Z').toFormat('ccc d LLL, HH:mm'));
   assert.equal(castWhen({ date_time: '2025-06-12T19:00:00Z' }, now), at('2025-06-12T19:00:00Z').toFormat('ccc d LLL yyyy, HH:mm'));
+  // a played series reads its day alone
+  assert.equal(castWhen({ date_time: '2026-12-12T19:00:00Z', player1_score: 2, player2_score: 0 }, now), at('2026-12-12T19:00:00Z').toFormat('ccc d LLL'));
+  assert.equal(castWhen({ date_time: '2025-06-12T19:00:00Z', player1_score: 2, player2_score: 1 }, now), at('2025-06-12T19:00:00Z').toFormat('ccc d LLL yyyy'));
 });
 
 test('a cast row with no time reads as a played series with none written down, or one still to book', () => {

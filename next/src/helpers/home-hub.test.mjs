@@ -163,6 +163,10 @@ test('a series time in a half-hour zone keeps its minutes', () => {
   assert.equal(seriesZone({ date_time: '2026-12-15T18:00:00Z' }, 'America/St_Johns'), 'GMT−3:30');
 });
 
+test('a played series carries no zone, because it prints its day alone', () => {
+  assert.equal(seriesZone({ date_time: '2026-07-11T19:00:00Z', player1_score: 2, player2_score: 0 }, 'Europe/London'), '');
+});
+
 test('a row with no time carries no zone', () => {
   assert.equal(seriesZone({ date_time: null, player1_score: 2, player2_score: 0 }, 'Europe/London'), '');
   assert.equal(seriesZone({}, 'Asia/Kolkata'), '');

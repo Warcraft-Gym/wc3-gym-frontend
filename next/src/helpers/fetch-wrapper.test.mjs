@@ -46,6 +46,15 @@ test('the open achievement and stage reads of an event are edge cached', () => {
   }
 });
 
+test('the replays of one series are edge cached, and a read after a write keeps the bearer', () => {
+  for (const url of ['/api/series/9/replays', '/api/series/120/replays']) {
+    assert.equal(edgeCached.test(url), true, url);
+  }
+  for (const url of ['/api/series/9/replays?t=123', '/api/series/9', '/api/series/9/games', '/api/player-series/9/replays/1', '/api/cup-series/9/replays', '/api/series/9/replays/1']) {
+    assert.equal(edgeCached.test(url), false, url);
+  }
+});
+
 test('career pages use the edge cache while fresh reads keep the bearer', () => {
   for (const url of [
     '/api/stats/career', '/api/stats/career/3',

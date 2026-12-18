@@ -1,15 +1,16 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/Icon";
 import { PlayerName } from "@/components/PlayerName";
+import { ReplaysMenu } from "@/components/ReplaysMenu";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, playedDay, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
+import { captainRow, hiddenResult, playedDay, recentGroups, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
 import { gmt } from "@/helpers/timezone.mjs";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +61,10 @@ function CastChip({ row, vod = false, className }: { row: Row; vod?: boolean; cl
     >
       {vod ? <Icon name="mdi-play" /> : null}
       <Icon name={castIcon(row.cast.url)} />
-      {row.cast.name}
+      {/* a chip squeezed by its row truncates the name, and the title carries it whole */}
+      <span className="truncate" title={row.cast.name}>
+        {row.cast.name}
+      </span>
       {live ? " · on now" : null}
     </Badge>
   );
@@ -99,27 +103,80 @@ export function SeriesRow({
   );
 }
 
-/** One recorded series: the day it was played, its two sides and its VOD, and never its result. */
-function VodRow({ row }: { row: Row }) {
-  return (
-    <div className={ROW}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
-          {playedDay(row)}
-        </Link>
-        <CastChip row={row} vod className="ml-auto" />
-      </div>
-      <Versus row={row} />
-    </div>
+/** The result of a played series behind a quiet button, so a reader who watches first is not told it; nothing is stored. */
+function ResultTag({ row }: { row: Row }) {
+  const [shown, setShown] = useState(false);
+  const score = useRef<HTMLSpanElement>(null);
+  // the button leaves with the click, so the focus moves onto the score it showed
+  useEffect(() => {
+    if (shown) score.current?.focus();
+  }, [shown]);
+  const result = hiddenResult(row);
+  if (!result) return null;
+  return shown ? (
+    <span ref={score} tabIndex={-1} className="tnum shrink-0 whitespace-nowrap">
+      {result.score}
+    </span>
+  ) : (
+    <Button variant="outline" size="xs" aria-label={result.label} onClick={() => setShown(true)}>
+      Show result
+    </Button>
   );
 }
 
-/** The next series of the whole app, the cast ones first, then the newest recordings; for a captain, first the
- *  fixtures of other events he still has to draft; the current season's fixtures sit on their rounds in My Season. */
+/** One recent series: the day it was played, its result behind a button, then its replays and its VOD at the right end. */
+function RecentRow({ row }: { row: Row }) {
+  return (
+    <SeriesRow
+      row={row}
+      when={playedDay(row)}
+      chip={
+        // a zero basis keeps the tag and the right end on the day's line; the caster's name gives way first
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <ResultTag row={row} />
+          {row.replays || row.cast ? (
+            <span className="ml-auto flex min-w-0 items-center gap-2">
+              {row.replays ? <ReplaysMenu seriesId={row.id} /> : null}
+              {row.cast ? <CastChip row={row} vod className="min-w-0 shrink" /> : null}
+            </span>
+          ) : null}
+        </span>
+      }
+    />
+  );
+}
+
+/** The newest played series, then the newest recordings they do not hold; a row hides its result until the reader asks. */
+export function RecentSeries({ rows, vods, loading, order }: { rows: Row[]; vods: Row[]; loading: boolean; order: number }) {
+  const groups = recentGroups(rows, vods);
+  // a label parts two groups, so one group alone wears none
+  const labelled = groups.completed.length > 0 && groups.vods.length > 0;
+  if (!loading && !groups.completed.length && !groups.vods.length) return null;
+  return (
+    <HomePanel icon="mdi-flag-checkered" title="GNL Recent Series" order={order}>
+      {loading ? (
+        <SkeletonRows rows={3} />
+      ) : (
+        <>
+          {labelled ? <span className={LABEL}>Completed</span> : null}
+          {groups.completed.map((row) => (
+            <RecentRow key={row.id} row={row} />
+          ))}
+          {labelled ? <span className={LABEL}>Recent VODs</span> : null}
+          {groups.vods.map((row) => (
+            <RecentRow key={row.id} row={row} />
+          ))}
+        </>
+      )}
+    </HomePanel>
+  );
+}
+
+/** The next series of the whole app, the cast ones first; for a captain, first the fixtures of other events
+ *  they still have to draft; the current season's fixtures sit on their rounds in My Season. */
 export function NextMatches({
   rows,
   casts,
-  vods,
   fixtures,
   loading,
   failed,
@@ -127,14 +184,12 @@ export function NextMatches({
 }: {
   rows: Row[];
   casts: Row[];
-  vods: Row[];
   fixtures: Row[];
   loading: boolean;
   failed?: boolean;
   order: number;
 }) {
-  const groups = seriesGroups(rows, casts, vods);
-  // the rows that print a time; a recording prints its day
+  const groups = seriesGroups(rows, casts);
   const timed = groups.casts.length + groups.next.length;
   return (
     <HomePanel
@@ -180,11 +235,7 @@ export function NextMatches({
           {groups.next.map((row) => (
             <SeriesRow key={row.id} row={row} />
           ))}
-          {groups.vods.length ? <span className={LABEL}>Recent VODs</span> : null}
-          {groups.vods.map((row) => (
-            <VodRow key={row.id} row={row} />
-          ))}
-          {timed || groups.vods.length || fixtures.length ? null : failed ? (
+          {timed || fixtures.length ? null : failed ? (
             <Quiet>Could not be loaded.</Quiet>
           ) : (
             <p className="text-sm">No series is booked. A booked time shows here as soon as two players agree one.</p>

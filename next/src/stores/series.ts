@@ -55,6 +55,10 @@ const store = {
   async playerCasts(user_id: number, offset = 0) {
     return await fetchWrapper.getPage(`${backendUrl}/users/${user_id}/casts?limit=${CASTS_PAGE}&offset=${offset}${afterWrite("&")}`);
   },
+  // The replay of each game of one series, a download link each; open and edge cached like a member's casts
+  async seriesReplays(series_id: number) {
+    return await fetchWrapper.get(`${backendUrl}/series/${series_id}/replays${afterWrite()}`);
+  },
   async lastCastChannel() {
     return (await fetchWrapper.get(`${backendUrl}/casts/last`)).channel_url;
   },

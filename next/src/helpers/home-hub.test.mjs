@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, playedDay, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, hiddenResult, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
 
-test('on a phone the own season and the own events come first, then the upcoming series and events, then fantasy', () => {
-  assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 });
+test('on a phone the own season and the own events come first, then the upcoming and the recent series, the events, then fantasy', () => {
+  assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 });
 });
 
 test('a series already under way reads the time it started', () => {
@@ -260,22 +260,19 @@ test("a team match names the other team, how far its series are, and the match p
 test('the cast series lead Upcoming Series and the next series fill the five places, none of them twice', () => {
   const next = [1, 2, 3, 4, 5].map((id) => ({ id }));
   const casts = [{ id: 2 }, { id: 7 }];
-  const vods = [{ id: 30 }, { id: 20 }];
-  const groups = seriesGroups(next, casts, vods);
-  assert.deepEqual(groups.casts.map((row) => row.id), [2, 7]);
-  assert.deepEqual(groups.next.map((row) => row.id), [1, 3, 4]);
-  assert.deepEqual(groups.vods.map((row) => row.id), [30, 20]);
+  const groups = seriesGroups(next, casts);
+  assert.deepEqual(groups, { casts, next: [{ id: 1 }, { id: 3 }, { id: 4 }] });
 });
 
 test('with no cast series the next group is the first five next series', () => {
   const next = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
-  assert.deepEqual(seriesGroups(next), { casts: [], next: next.slice(0, 5), vods: [] });
-  assert.deepEqual(seriesGroups(), { casts: [], next: [], vods: [] });
+  assert.deepEqual(seriesGroups(next), { casts: [], next: next.slice(0, 5) });
+  assert.deepEqual(seriesGroups(), { casts: [], next: [] });
 });
 
 test('a cast series past the cast group stays in the next group with its cast', () => {
   const next = [1, 2, 3, 4, 5].map((id) => ({ id, cast: { name: 'Caster', url: 'https://twitch.tv/caster' } }));
-  const groups = seriesGroups(next, next.slice(0, 3), []);
+  const groups = seriesGroups(next, next.slice(0, 3));
   assert.deepEqual(groups.next.map((row) => row.id), [4, 5]);
   assert.equal(groups.next[0].cast.name, 'Caster');
 });
@@ -286,4 +283,31 @@ test('a recording reads the day it was played, with the year once it is not this
   assert.equal(playedDay({ date_time: '2026-12-12T12:00:00Z' }, now), at('2026-12-12T12:00:00Z').toFormat('ccc d LLL'));
   assert.equal(playedDay({ date_time: '2025-06-14T12:00:00Z' }, now), at('2025-06-14T12:00:00Z').toFormat('ccc d LLL yyyy'));
   assert.equal(playedDay({ date_time: null, player1_score: 2, player2_score: 1 }, now), 'Not recorded');
+});
+
+test('recent series lists the played series, then the recordings it does not list already, in the order served', () => {
+  const recent = [{ id: 9 }, { id: 7 }, { id: 4 }];
+  const vods = [{ id: 8 }, { id: 7 }, { id: 3 }, { id: '4' }];
+  assert.deepEqual(recentGroups(recent, vods), { completed: recent, vods: [{ id: 8 }, { id: 3 }] });
+});
+
+test('recent series with one list holds that list alone', () => {
+  const vods = [{ id: 8 }, { id: 3 }];
+  assert.deepEqual(recentGroups([], vods), { completed: [], vods });
+  assert.deepEqual(recentGroups([{ id: 8 }]), { completed: [{ id: 8 }], vods: [] });
+  assert.deepEqual(recentGroups(), { completed: [], vods: [] });
+});
+
+test('a hidden result reads player 1 first and its button names the series it shows', () => {
+  const row = { player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2 };
+  assert.deepEqual(hiddenResult(row), { score: '1 – 2', label: 'Show result of Ann vs Bob' });
+  // a side with no player names its team, and a side with neither is still to be decided
+  assert.equal(hiddenResult({ team1: { name: 'Blue' }, player1_score: 2, player2_score: 0 }).label, 'Show result of Blue vs To be decided');
+  assert.equal(hiddenResult({ player1_score: 0, player2_score: 0 }).score, '0 – 0');
+});
+
+test('a series with no result hides nothing', () => {
+  assert.equal(hiddenResult({ player1: { name: 'Ann' }, player2: { name: 'Bob' } }), null);
+  assert.equal(hiddenResult({ player1_score: 2, player2_score: null }), null);
+  assert.equal(hiddenResult(null), null);
 });

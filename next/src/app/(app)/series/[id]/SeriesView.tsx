@@ -125,13 +125,16 @@ export function SeriesView({ id }: { id: string }) {
 
   // A replay moves inside the games the series played, so an unreported series moves none
   const playedGames = scored ? replaysNeeded(series?.player1_score || 0, series?.player2_score || 0) : 0;
-  const hasReplay = (game: number) => replays.some((row) => row.game_no === game);
+  const replayOf = (game: number): Row | undefined => replays.find((row) => row.game_no === game);
+  const hasReplay = (game: number) => !!replayOf(game);
   const canMove = playedGames > 1 && canReport;
+  // Every reader downloads a stored replay; a viewer who may move one sees the column before any is stored
+  const replayColumn = replays.length > 0 || canMove;
 
-  // Only a viewer who may move a replay reads the fixture's replay list
-  const loadReplays = async (matchId: number, seriesId: number) => {
-    const rows: Row[] = await matchStore.getMatchReplays(matchId).catch(() => []);
-    setReplays((rows || []).filter((row: Row) => row.series_id === seriesId));
+  // Every reader reads the replays of a series with a result
+  const loadReplays = async (seriesId: number) => {
+    const rows: Row[] = await seriesStore.seriesReplays(seriesId).catch(() => []);
+    setReplays(rows || []);
   };
 
   // Move one game's replay to another game; the answer is every replay of the series
@@ -187,13 +190,12 @@ export function SeriesView({ id }: { id: string }) {
   }, []);
 
   useEffect(() => {
-    const matchId = series?.match_id;
     const seriesId = series?.id;
-    if (!canMove || !matchId || !seriesId) return;
+    if (!scored || !seriesId) return;
     // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect)
-    queueMicrotask(() => loadReplays(matchId, seriesId));
+    queueMicrotask(() => loadReplays(seriesId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canMove, series]); // load() sets a new series row on every save, so the list is read again
+  }, [series]); // load() sets a new series row on every save, so the list is read again
 
   // The head to head of the two players, for a solo series and a signed-in reader alone.
   // This series is left out of its own line, so a scored one does not count itself.
@@ -308,7 +310,7 @@ export function SeriesView({ id }: { id: string }) {
                     <TableHead className={wideOnly}>Rule</TableHead>
                     <TableHead>Map</TableHead>
                     <TableHead>Winner</TableHead>
-                    {canMove ? <TableHead className="text-right">Replay</TableHead> : null}
+                    {replayColumn ? <TableHead className="text-right">Replay</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -331,23 +333,30 @@ export function SeriesView({ id }: { id: string }) {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      {/* A file uploaded to the wrong game moves to another game the series played */}
-                      {canMove ? (
+                      {/* A stored file downloads; a file uploaded to the wrong game moves to another game the series played */}
+                      {replayColumn ? (
                         <TableCell className="text-right">
-                          {hasReplay(row.game_no) ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Move the replay of game ${row.game_no}`} aria-busy={moving === row.game_no} disabled={moving !== null} />}>
-                                <Icon name={moving === row.game_no ? "mdi-loading mdi-spin" : "mdi-file-move-outline"} />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                {moveTargets(playedGames, row.game_no).map((to: number) => (
-                                  <DropdownMenuItem key={to} onClick={() => moveReplay(row.game_no, to)}>
-                                    Move to game {to}
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {hasReplay(row.game_no) ? (
+                              <Button variant="ghost" size="icon-sm" nativeButton={false} render={<a href={replayOf(row.game_no)!.url} download />} aria-label={`Download the replay of game ${row.game_no}`}>
+                                <Icon name="mdi-download" />
+                              </Button>
+                            ) : null}
+                            {canMove && hasReplay(row.game_no) ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Move the replay of game ${row.game_no}`} aria-busy={moving === row.game_no} disabled={moving !== null} />}>
+                                  <Icon name={moving === row.game_no ? "mdi-loading mdi-spin" : "mdi-file-move-outline"} />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {moveTargets(playedGames, row.game_no).map((to: number) => (
+                                    <DropdownMenuItem key={to} onClick={() => moveReplay(row.game_no, to)}>
+                                      Move to game {to}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : null}
+                          </span>
                         </TableCell>
                       ) : null}
                     </TableRow>

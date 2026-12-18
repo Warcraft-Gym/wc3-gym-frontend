@@ -11,7 +11,7 @@ import { modeLabel } from './event-labels.mjs';
 /** The CSS order of each Home panel. One order drives both layouts: the phone stack, and the panels
  *  inside each desktop column, where the GNL panels stand on the left and the events on the right.
  *  On a phone the member's own season and own events come first, then what is coming up. */
-export const PANEL_ORDER = { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 };
+export const PANEL_ORDER = { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 };
 
 // The kinds of event the events side lists; a GNL season sits in My Season, a KOTH night on its own page
 const EVENT_KINDS = ['cup', 'signup'];
@@ -132,16 +132,32 @@ export const playedDay = (row, now = DateTime.now()) => {
 const MAX_NEXT = 5;
 
 /** The groups of Upcoming Series: the cast series to play, then the next series that group does not hold,
- *  five in all, then the newest recordings. Each list keeps the order the GET /home/series answer serves.
- *  @param {any[]} [next] @param {any[]} [castsUpcoming] @param {any[]} [castsRecent] */
-export const seriesGroups = (next = [], castsUpcoming = [], castsRecent = []) => {
+ *  five in all. Each list keeps the order the GET /home/series answer serves.
+ *  @param {any[]} [next] @param {any[]} [castsUpcoming] */
+export const seriesGroups = (next = [], castsUpcoming = []) => {
   const casts = castsUpcoming.slice(0, MAX_NEXT);
   const cast = new Set(casts.map((row) => Number(row.id)));
   return {
     casts,
     next: next.filter((row) => !cast.has(Number(row.id))).slice(0, MAX_NEXT - casts.length),
-    vods: castsRecent,
   };
+};
+
+/** The groups of Recent Series: the newest played series, then the newest recordings that group does not hold.
+ *  Each list keeps the order the GET /home/series answer serves.
+ *  @param {any[]} [recent] @param {any[]} [castsRecent] */
+export const recentGroups = (recent = [], castsRecent = []) => {
+  const listed = new Set(recent.map((row) => Number(row.id)));
+  return { completed: recent, vods: castsRecent.filter((row) => !listed.has(Number(row.id))) };
+};
+
+/** The result a recent row hides until the reader asks: the score in pairing order, "2 – 1", and the
+ *  name of the button that shows it, which names the series. Null while the series carries no result.
+ *  @param {any} row */
+export const hiddenResult = (row) => {
+  if (!row || isUnscored(row)) return null;
+  const sides = [1, 2].map((side) => row[`player${side}`]?.name ?? row[`team${side}`]?.name ?? 'To be decided').join(' vs ');
+  return { score: `${row.player1_score} – ${row.player2_score}`, label: `Show result of ${sides}` };
 };
 
 /** Where the member stands in the current season, from its /me seasons row: on a team ('playing'),

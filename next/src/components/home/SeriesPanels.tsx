@@ -1,17 +1,18 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/Icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlayerName } from "@/components/PlayerName";
-import { ReplayLinks, ReplaysMenu, useReplayFiles } from "@/components/ReplaysMenu";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
+import { captainRow, gameFile, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
+import { useReplayFiles, type ReplayFiles } from "@/hooks/replay-files";
 import { gmt } from "@/helpers/timezone.mjs";
 import { cn } from "@/lib/utils";
 
@@ -111,22 +112,107 @@ export function SeriesRow({
   );
 }
 
-/** One recent series as one line that drops down: the day and the two sides, the replays and the VOD; the
- *  open part holds where it sits, its result, its replay files and its page. Nothing of it is stored. */
+// A file starts through a temporary link; the stored file names itself an attachment, so the page stays
+const startDownload = (url: string) => {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+};
+
+/** The result of a series behind a button, so a reader who opened the row for something else is not told it. */
+function SealedResult({ reveal, result }: { reveal: string; result: string }) {
+  const [shown, setShown] = useState(false);
+  const text = useRef<HTMLSpanElement>(null);
+  // the button leaves with the click, so the focus moves onto the result it showed
+  useEffect(() => {
+    if (shown) text.current?.focus();
+  }, [shown]);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="text-muted-foreground">Result</span>
+      {shown ? (
+        <span ref={text} tabIndex={-1} className="tnum">
+          {result}
+        </span>
+      ) : (
+        <Button variant="outline" size="xs" aria-label={reveal} onClick={() => setShown(true)}>
+          Show result
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** One game of the series as a button that reads alike whether or not it has a file, because a count of files
+ *  tells the score; a click downloads the file, or puts the Discord card's words for a missing one in its place. */
+function GameReplay({ row, game, files, buttonRef }: { row: Row; game: number; files: ReplayFiles; buttonRef?: React.Ref<HTMLButtonElement> }) {
+  const [waiting, setWaiting] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const noteRef = useRef<HTMLSpanElement>(null);
+  // the button leaves when its game has no file, so the focus moves onto the words in its place
+  useEffect(() => {
+    if (note) noteRef.current?.focus();
+  }, [note]);
+  const pick = async () => {
+    if (waiting) return;
+    setWaiting(true);
+    const replays = await files.read();
+    setWaiting(false);
+    if (!replays) return;
+    const found = gameFile(row, game, replays);
+    if (found.url) startDownload(found.url);
+    else setNote(found.note);
+  };
+  if (note) {
+    return (
+      <span ref={noteRef} tabIndex={-1} className="text-xs text-muted-foreground">
+        Game {game} · {note}
+      </span>
+    );
+  }
+  return (
+    <Button ref={buttonRef} variant="outline" size="xs" aria-busy={waiting || undefined} onClick={pick}>
+      {waiting ? (
+        <span className="text-muted-foreground">Loading</span>
+      ) : (
+        <>
+          <Icon name="mdi-download" />
+          Game {game}
+        </>
+      )}
+    </Button>
+  );
+}
+
+/** One recent series as one line that drops down: the day and the two sides, a mark that it has replays, and the
+ *  VOD; the open part holds where it sits, its sealed result, one button per game and its page. Nothing is stored. */
 function RecentRow({ row }: { row: Row }) {
   const [open, setOpen] = useState(false);
   const files = useReplayFiles(row.id);
   const panelId = useId();
-  const { day, label, score } = recentRow(row);
+  const warnId = useId();
+  const firstGame = useRef<HTMLButtonElement>(null);
+  // the replay mark opened the row, so the first game takes the focus once it is drawn
+  const toGames = useRef(false);
+  useEffect(() => {
+    if (!open || !toGames.current) return;
+    toGames.current = false;
+    firstGame.current?.focus();
+  }, [open]);
+  const showGames = () => {
+    if (open) {
+      firstGame.current?.focus();
+      return;
+    }
+    toGames.current = true;
+    setOpen(true);
+  };
+  const { day, label, reveal, result, games } = recentRow(row);
   return (
-    <Collapsible
-      className={ROW}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && row.replays) files.read();
-      }}
-    >
+    <Collapsible className={ROW} open={open} onOpenChange={setOpen}>
       {/* a phone puts the sides on a line of their own; the caster's name gives way first on the day's line */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <CollapsibleTrigger
@@ -142,7 +228,14 @@ function RecentRow({ row }: { row: Row }) {
         </div>
         {row.replays || row.cast ? (
           <span className="flex min-w-0 flex-1 items-center justify-end gap-2 min-[600px]:flex-initial">
-            {row.replays ? <ReplaysMenu seriesId={row.id} /> : null}
+            {row.replays ? (
+              <Tooltip>
+                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Replays" aria-controls={panelId} onClick={showGames} />}>
+                  <Icon name="mdi-download" />
+                </TooltipTrigger>
+                <TooltipContent>Replays</TooltipContent>
+              </Tooltip>
+            ) : null}
             {row.cast ? <CastChip row={row} vod className="min-w-0 shrink" /> : null}
           </span>
         ) : null}
@@ -150,23 +243,27 @@ function RecentRow({ row }: { row: Row }) {
       {/* the panel stays in the page so the toggle always names it; its parts are drawn only while it is open */}
       <CollapsibleContent id={panelId} keepMounted className="pl-5">
         {open ? (
-          <div className="mt-1 flex flex-col gap-1">
+          <div className="mt-1 flex flex-col gap-1.5">
             <RowContext row={row} />
-            {score ? (
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground">Result</span>
-                <span className="tnum">{score}</span>
-              </div>
-            ) : null}
+            {result ? <SealedResult reveal={reveal} result={result} /> : null}
             {row.replays ? (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-muted-foreground">Replays</span>
-                <ReplayLinks files={files} />
+                {Array.from({ length: games }, (_, index) => (
+                  <GameReplay key={index} row={row} game={index + 1} files={files} buttonRef={index ? undefined : firstGame} />
+                ))}
+                {files.failed ? <span className="text-xs text-muted-foreground">Could not be loaded.</span> : null}
               </div>
             ) : null}
-            <Link href={`/series/${row.id}`} className="self-start">
-              Open series
-            </Link>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <Link href={`/series/${row.id}`} aria-describedby={warnId}>
+                Open series
+              </Link>
+              <span className="text-xs text-muted-foreground">
+                <span aria-hidden="true">· </span>
+                <span id={warnId}>shows the result</span>
+              </span>
+            </div>
           </div>
         ) : null}
       </CollapsibleContent>

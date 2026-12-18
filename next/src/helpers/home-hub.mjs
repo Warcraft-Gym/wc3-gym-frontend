@@ -152,16 +152,30 @@ export const recentGroups = (recent = [], castsRecent = []) => {
 };
 
 /** What a recent row draws: the day it was played, the name of the toggle that opens it, which starts with
- *  that day and names the series, and the score in pairing order, "2 – 1", or null while there is no result.
+ *  that day and names the series, the name of the button that shows the result, the result in pairing order,
+ *  "Ann 2 – 1 Bob", or null while there is none, and the most games the series can hold, which the replays list.
  *  @param {any} row @param {*} [now] */
 export const recentRow = (row, now = DateTime.now()) => {
   const day = playedDay(row, now);
-  const sides = [1, 2].map((side) => row?.[`player${side}`]?.name ?? row?.[`team${side}`]?.name ?? 'To be decided').join(' vs ');
+  const [one, two] = [1, 2].map((side) => row?.[`player${side}`]?.name ?? row?.[`team${side}`]?.name ?? 'To be decided');
   return {
     day,
-    label: `${day}, details of ${sides}`,
-    score: row && !isUnscored(row) ? `${row.player1_score} – ${row.player2_score}` : null,
+    label: `${day}, details of ${one} vs ${two}`,
+    reveal: `Show result of ${one} vs ${two}`,
+    result: row && !isUnscored(row) ? `${one} ${row.player1_score} – ${row.player2_score} ${two}` : null,
+    games: Number(row?.games) || 3,
   };
+};
+
+/** What one game's button of a recent row gives once clicked: its stored file, or the words the Discord result
+ *  card prints for it, "Game not played" past the games the score adds up to, else "No replay saved".
+ *  @param {any} row @param {number} game @param {any[]} [replays] the GET /series/{id}/replays answer */
+export const gameFile = (row, game, replays = []) => {
+  const stored = replays.find((replay) => Number(replay.game_no) === game);
+  if (stored) return { url: stored.url, note: null };
+  // a series with no score names no games played, so a missing file is never called a game not played
+  const played = isUnscored(row ?? {}) ? Infinity : Number(row.player1_score) + Number(row.player2_score);
+  return { url: null, note: game > played ? 'Game not played' : 'No replay saved' };
 };
 
 /** Where the member stands in the current season, from its /me seasons row: on a team ('playing'),

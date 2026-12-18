@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, gameFile, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
 
 test('on a phone the own season and the own events come first, then the upcoming and the recent series, the events, then fantasy', () => {
   assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 });
@@ -298,19 +298,50 @@ test('recent series with one list holds that list alone', () => {
   assert.deepEqual(recentGroups(), { completed: [], vods: [] });
 });
 
-test('a recent row opens on a toggle that starts with its day and names the series, and reads the score player 1 first', () => {
+test('a recent row opens on a toggle that starts with its day, and reads its result player 1 first with both names', () => {
   const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
   const played = '2026-12-17T12:00:00Z';
   const day = playedDay({ date_time: played }, now);
-  const row = { date_time: played, player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2 };
-  assert.deepEqual(recentRow(row, now), { day, label: `${day}, details of Ann vs Bob`, score: '1 – 2' });
+  const row = { date_time: played, player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2, games: 5 };
+  assert.deepEqual(recentRow(row, now), {
+    day,
+    label: `${day}, details of Ann vs Bob`,
+    reveal: 'Show result of Ann vs Bob',
+    result: 'Ann 1 – 2 Bob',
+    games: 5,
+  });
   // a side with no player names its team, and a side with neither is still to be decided
-  assert.equal(recentRow({ ...row, player1: null, player2: null, team1: { name: 'Blue' } }, now).label, `${day}, details of Blue vs To be decided`);
-  assert.equal(recentRow({ ...row, player1_score: 0, player2_score: 0 }, now).score, '0 – 0');
+  const teams = recentRow({ ...row, player1: null, player2: null, team1: { name: 'Blue' } }, now);
+  assert.equal(teams.label, `${day}, details of Blue vs To be decided`);
+  assert.equal(teams.result, 'Blue 1 – 2 To be decided');
+  assert.equal(recentRow({ ...row, player1_score: 0, player2_score: 0 }, now).result, 'Ann 0 – 0 Bob');
 });
 
-test('a recent row with no result has no score', () => {
+test('a recent row with no result has no result line, and one that names no game count lists three games', () => {
   const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
-  assert.equal(recentRow({ date_time: '2026-12-17T12:00:00Z', player1: { name: 'Ann' }, player2: { name: 'Bob' } }, now).score, null);
-  assert.equal(recentRow({ date_time: '2026-12-17T12:00:00Z', player1_score: 2, player2_score: null }, now).score, null);
+  const row = { date_time: '2026-12-17T12:00:00Z', player1: { name: 'Ann' }, player2: { name: 'Bob' } };
+  assert.equal(recentRow(row, now).result, null);
+  assert.equal(recentRow({ ...row, player1_score: 2, player2_score: null }, now).result, null);
+  assert.equal(recentRow(row, now).games, 3);
+});
+
+const REPLAYS = [{ game_no: 1, url: 'https://files.example/game1.w3g' }];
+
+test('a game with a stored file gives its file', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 1, REPLAYS), { url: 'https://files.example/game1.w3g', note: null });
+});
+
+test('a game past the games the score adds up to reads "Game not played"', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 3, REPLAYS), { url: null, note: 'Game not played' });
+});
+
+test('a played game with no stored file reads "No replay saved"', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 2, REPLAYS), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 1 }, 3, REPLAYS), { url: null, note: 'No replay saved' });
+});
+
+test('a row with no scores never calls a game not played', () => {
+  assert.deepEqual(gameFile({}, 3, REPLAYS), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile({ player1_score: 2 }, 3), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile(null, 1, REPLAYS), { url: 'https://files.example/game1.w3g', note: null });
 });

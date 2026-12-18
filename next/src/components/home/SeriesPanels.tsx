@@ -1,16 +1,17 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/Icon";
 import { PlayerName } from "@/components/PlayerName";
-import { ReplaysMenu } from "@/components/ReplaysMenu";
+import { ReplayLinks, ReplaysMenu, useReplayFiles } from "@/components/ReplaysMenu";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, hiddenResult, playedDay, recentGroups, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
+import { captainRow, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
 import { gmt } from "@/helpers/timezone.mjs";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ const LABEL = "mt-3 block text-xs font-medium text-muted-foreground first:mt-0";
 const TICK = 60 * 1000;
 
 /** The two sides of a home series row: the players, the teams that field them, or "To be decided". */
-export function Versus({ row }: { row: Row }) {
+export function Versus({ row, className }: { row: Row; className?: string }) {
   const side = (index: 1 | 2) => {
     const player = row[`player${index}`];
     const team = row[`team${index}`];
@@ -33,7 +34,7 @@ export function Versus({ row }: { row: Row }) {
     return <span className="text-muted-foreground">To be decided</span>;
   };
   return (
-    <div className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 min-[600px]:flex min-[600px]:flex-wrap min-[600px]:gap-x-2.5">
+    <div className={cn("mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 min-[600px]:flex min-[600px]:flex-wrap min-[600px]:gap-x-2.5", className)}>
       <span className="col-start-2 min-w-0">{side(1)}</span>
       <span className="col-start-1 text-xs text-muted-foreground">vs</span>
       <span className="col-start-2 min-w-0">{side(2)}</span>
@@ -70,6 +71,22 @@ function CastChip({ row, vod = false, className }: { row: Row; vod?: boolean; cl
   );
 }
 
+/** Where a series sits and, for a fixture, its two teams: the second line of a home series row. */
+function RowContext({ row }: { row: Row }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <span>{rowContext(row)}</span>
+      {row.team1 && row.team2 ? (
+        <span className="flex min-w-0 items-center gap-2">
+          <TeamName team={row.team1} />
+          <span>vs</span>
+          <TeamName team={row.team2} />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 /** One series: its time and its caster, where it sits and its teams, then its two sides; Home's row unless a caller passes its own time and chip. */
 export function SeriesRow({
   row,
@@ -88,72 +105,83 @@ export function SeriesRow({
         </Link>
         {chip}
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span>{rowContext(row)}</span>
-        {row.team1 && row.team2 ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <TeamName team={row.team1} />
-            <span>vs</span>
-            <TeamName team={row.team2} />
-          </span>
-        ) : null}
-      </div>
+      <RowContext row={row} />
       <Versus row={row} />
     </div>
   );
 }
 
-/** The result of a played series behind a quiet button, so a reader who watches first is not told it; nothing is stored. */
-function ResultTag({ row }: { row: Row }) {
-  const [shown, setShown] = useState(false);
-  const score = useRef<HTMLSpanElement>(null);
-  // the button leaves with the click, so the focus moves onto the score it showed
-  useEffect(() => {
-    if (shown) score.current?.focus();
-  }, [shown]);
-  const result = hiddenResult(row);
-  if (!result) return null;
-  return shown ? (
-    <span ref={score} tabIndex={-1} className="tnum shrink-0 whitespace-nowrap">
-      {result.score}
-    </span>
-  ) : (
-    <Button variant="outline" size="xs" aria-label={result.label} onClick={() => setShown(true)}>
-      Show result
-    </Button>
-  );
-}
-
-/** One recent series: the day it was played, its result behind a button, then its replays and its VOD at the right end. */
+/** One recent series as one line that drops down: the day and the two sides, the replays and the VOD; the
+ *  open part holds where it sits, its result, its replay files and its page. Nothing of it is stored. */
 function RecentRow({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false);
+  const files = useReplayFiles(row.id);
+  const panelId = useId();
+  const { day, label, score } = recentRow(row);
   return (
-    <SeriesRow
-      row={row}
-      when={playedDay(row)}
-      chip={
-        // a zero basis keeps the tag and the right end on the day's line; the caster's name gives way first
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <ResultTag row={row} />
-          {row.replays || row.cast ? (
-            <span className="ml-auto flex min-w-0 items-center gap-2">
-              {row.replays ? <ReplaysMenu seriesId={row.id} /> : null}
-              {row.cast ? <CastChip row={row} vod className="min-w-0 shrink" /> : null}
-            </span>
-          ) : null}
-        </span>
-      }
-    />
+    <Collapsible
+      className={ROW}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && row.replays) files.read();
+      }}
+    >
+      {/* a phone puts the sides on a line of their own; the caster's name gives way first on the day's line */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CollapsibleTrigger
+          aria-controls={panelId}
+          aria-label={label}
+          className="flex min-h-8 shrink-0 items-center gap-1 rounded-sm pr-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Icon name={open ? "mdi-chevron-down" : "mdi-chevron-right"} className="w-4 shrink-0 text-center text-muted-foreground" />
+          <span className="tnum font-bold">{day}</span>
+        </CollapsibleTrigger>
+        <div className="order-last min-w-0 basis-full min-[600px]:order-none min-[600px]:flex-1">
+          <Versus row={row} className="mt-0" />
+        </div>
+        {row.replays || row.cast ? (
+          <span className="flex min-w-0 flex-1 items-center justify-end gap-2 min-[600px]:flex-initial">
+            {row.replays ? <ReplaysMenu seriesId={row.id} /> : null}
+            {row.cast ? <CastChip row={row} vod className="min-w-0 shrink" /> : null}
+          </span>
+        ) : null}
+      </div>
+      {/* the panel stays in the page so the toggle always names it; its parts are drawn only while it is open */}
+      <CollapsibleContent id={panelId} keepMounted className="pl-5">
+        {open ? (
+          <div className="mt-1 flex flex-col gap-1">
+            <RowContext row={row} />
+            {score ? (
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">Result</span>
+                <span className="tnum">{score}</span>
+              </div>
+            ) : null}
+            {row.replays ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-muted-foreground">Replays</span>
+                <ReplayLinks files={files} />
+              </div>
+            ) : null}
+            <Link href={`/series/${row.id}`} className="self-start">
+              Open series
+            </Link>
+          </div>
+        ) : null}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
-/** The newest played series, then the newest recordings they do not hold; a row hides its result until the reader asks. */
+/** The newest played series, then the newest recordings they do not hold; a row shows its result only once it is opened. */
 export function RecentSeries({ rows, vods, loading, order }: { rows: Row[]; vods: Row[]; loading: boolean; order: number }) {
   const groups = recentGroups(rows, vods);
   // a label parts two groups, so one group alone wears none
   const labelled = groups.completed.length > 0 && groups.vods.length > 0;
   if (!loading && !groups.completed.length && !groups.vods.length) return null;
   return (
-    <HomePanel icon="mdi-flag-checkered" title="GNL Recent Series" order={order}>
+    <HomePanel icon="mdi-flag-checkered" title="GNL Recent Series" order={order} fold="home:recent">
       {loading ? (
         <SkeletonRows rows={3} />
       ) : (
@@ -196,7 +224,13 @@ export function NextMatches({
       icon="mdi-clock-outline"
       title="GNL Upcoming Series"
       order={order}
-      action={loading ? null : <Link href="/upcoming" className="text-on-banner underline">All upcoming</Link>}
+      fold="home:upcoming"
+      action={loading ? null : (
+          // a narrow phone shortens the link, so the title, its fold chevron and the link share one line
+          <Link href="/upcoming" aria-label="All upcoming" className="text-on-banner underline">
+            All<span className="max-[419px]:hidden"> upcoming</span>
+          </Link>
+        )}
     >
       {loading ? (
         <SkeletonRows rows={3} />

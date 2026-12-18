@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, hiddenResult, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
 
 test('on a phone the own season and the own events come first, then the upcoming and the recent series, the events, then fantasy', () => {
   assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 });
@@ -298,16 +298,19 @@ test('recent series with one list holds that list alone', () => {
   assert.deepEqual(recentGroups(), { completed: [], vods: [] });
 });
 
-test('a hidden result reads player 1 first and its button names the series it shows', () => {
-  const row = { player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2 };
-  assert.deepEqual(hiddenResult(row), { score: '1 – 2', label: 'Show result of Ann vs Bob' });
+test('a recent row opens on a toggle that starts with its day and names the series, and reads the score player 1 first', () => {
+  const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
+  const played = '2026-12-17T12:00:00Z';
+  const day = playedDay({ date_time: played }, now);
+  const row = { date_time: played, player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2 };
+  assert.deepEqual(recentRow(row, now), { day, label: `${day}, details of Ann vs Bob`, score: '1 – 2' });
   // a side with no player names its team, and a side with neither is still to be decided
-  assert.equal(hiddenResult({ team1: { name: 'Blue' }, player1_score: 2, player2_score: 0 }).label, 'Show result of Blue vs To be decided');
-  assert.equal(hiddenResult({ player1_score: 0, player2_score: 0 }).score, '0 – 0');
+  assert.equal(recentRow({ ...row, player1: null, player2: null, team1: { name: 'Blue' } }, now).label, `${day}, details of Blue vs To be decided`);
+  assert.equal(recentRow({ ...row, player1_score: 0, player2_score: 0 }, now).score, '0 – 0');
 });
 
-test('a series with no result hides nothing', () => {
-  assert.equal(hiddenResult({ player1: { name: 'Ann' }, player2: { name: 'Bob' } }), null);
-  assert.equal(hiddenResult({ player1_score: 2, player2_score: null }), null);
-  assert.equal(hiddenResult(null), null);
+test('a recent row with no result has no score', () => {
+  const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
+  assert.equal(recentRow({ date_time: '2026-12-17T12:00:00Z', player1: { name: 'Ann' }, player2: { name: 'Bob' } }, now).score, null);
+  assert.equal(recentRow({ date_time: '2026-12-17T12:00:00Z', player1_score: 2, player2_score: null }, now).score, null);
 });

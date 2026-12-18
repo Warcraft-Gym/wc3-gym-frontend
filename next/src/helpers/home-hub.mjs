@@ -151,13 +151,17 @@ export const recentGroups = (recent = [], castsRecent = []) => {
   return { completed: recent, vods: castsRecent.filter((row) => !listed.has(Number(row.id))) };
 };
 
-/** The result a recent row hides until the reader asks: the score in pairing order, "2 – 1", and the
- *  name of the button that shows it, which names the series. Null while the series carries no result.
- *  @param {any} row */
-export const hiddenResult = (row) => {
-  if (!row || isUnscored(row)) return null;
-  const sides = [1, 2].map((side) => row[`player${side}`]?.name ?? row[`team${side}`]?.name ?? 'To be decided').join(' vs ');
-  return { score: `${row.player1_score} – ${row.player2_score}`, label: `Show result of ${sides}` };
+/** What a recent row draws: the day it was played, the name of the toggle that opens it, which starts with
+ *  that day and names the series, and the score in pairing order, "2 – 1", or null while there is no result.
+ *  @param {any} row @param {*} [now] */
+export const recentRow = (row, now = DateTime.now()) => {
+  const day = playedDay(row, now);
+  const sides = [1, 2].map((side) => row?.[`player${side}`]?.name ?? row?.[`team${side}`]?.name ?? 'To be decided').join(' vs ');
+  return {
+    day,
+    label: `${day}, details of ${sides}`,
+    score: row && !isUnscored(row) ? `${row.player1_score} – ${row.player2_score}` : null,
+  };
 };
 
 /** Where the member stands in the current season, from its /me seasons row: on a team ('playing'),

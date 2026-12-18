@@ -45,8 +45,8 @@ const wideOnly = "hidden min-[600px]:table-cell";
 const rostersOf = fixtureRosters as unknown as (series: Row[], teams: Row[], eventId: number) => Record<string, Row[]>;
 
 /** One series, whatever event it belongs to: the event it is played in, the two sides
- *  and the score, the rule and the map of every game, who casts it, and for a side or
- *  an admin the report action. A bracket box and the fixture page both open it. */
+ *  and the score (sealed until asked, except for its players), the rule and the map of every game,
+ *  who casts it, and for a side or an admin the report action. A bracket box and the fixture page both open it. */
 export function SeriesView({ id }: { id: string }) {
   const auth = useAuth();
   const eventStore = useEventStore();
@@ -126,6 +126,8 @@ export function SeriesView({ id }: { id: string }) {
   // one click shows this series' result for this visit alone; the stored choice stays as it is
   const [revealed, setRevealed] = useState<string | null>(null);
   const sealed = scored && hideResults && revealed !== id;
+  // the switch also stands on an unplayed series whose fixture holds a result, since it hides the fixture card
+  const fixturePlayed = fixture.some((row) => isScored(row));
   // the "Show result" line leaves with its click, so the focus moves onto the card of the series box
   const boxCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -305,7 +307,7 @@ export function SeriesView({ id }: { id: string }) {
                   <span>{bestOfLine}</span>
                   {stageRow ? <Badge className={toneClass(null)}>{mode}</Badge> : null}
                   {stageRow ? <Badge variant="outline">{pick}</Badge> : null}
-                  {scored ? (
+                  {scored || fixturePlayed ? (
                     <span className="ml-auto font-sans">
                       {/* a turn of the switch replaces this visit's one shown result */}
                       <HideResultsSwitch byDefault={hideDefault} onChange={() => setRevealed(null)} />
@@ -357,7 +359,8 @@ export function SeriesView({ id }: { id: string }) {
                         <div className={`${phoneOnly} text-xs whitespace-nowrap text-muted-foreground`}>{row.rule}</div>
                       </TableCell>
                       <TableCell className={wideOnly}>{row.rule}</TableCell>
-                      <TableCell>{shownGameMap(row.ruleKey, row.map, sealed) ?? "—"}</TableCell>
+                      {/* while sealed a fixed game names its round's map, never the reported one, so played and unplayed read alike */}
+                      <TableCell>{shownGameMap(row.ruleKey, sealed ? mapName(fixedMapId) : row.map, sealed) ?? "—"}</TableCell>
                       {sealed ? null : (
                         <TableCell>
                           {/* The winner wears the win mark, never coloured text */}
@@ -407,11 +410,16 @@ export function SeriesView({ id }: { id: string }) {
                   ))}
                 </TableBody>
               </Table>
+              {sealed && files.failed ? <p className="px-3 py-2 text-xs text-muted-foreground">Replays could not be loaded.</p> : null}
             </Card>
           </div>
 
-          {/* The whole fixture, so a reader reads the five series from any one of them */}
-          {fixture.length > 1 ? <FixtureSeries className="mt-4" series={fixture} rosters={rosters} currentId={series.id} /> : null}
+          {/* The whole fixture, so a reader reads the five series from any one of them; it follows the standing choice, never this visit's one shown result */}
+          {fixture.length > 1 ? (
+            <HIDE_RESULTS.Provider value={hideResults}>
+              <FixtureSeries className="mt-4" series={fixture} rosters={rosters} currentId={series.id} />
+            </HIDE_RESULTS.Provider>
+          ) : null}
 
           {/* An admin scores a series nobody played: the side that takes it, then the kind */}
           <Dialog open={awardOpen} onOpenChange={setAwardOpen}>

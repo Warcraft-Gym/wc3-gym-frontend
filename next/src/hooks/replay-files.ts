@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useSeriesStore } from "@/stores";
 
-export type Replay = { game_no: number; url: string };
+type Replay = { game_no: number; url: string };
 
 /** The replay files of one series as a caller asks for them: the read, and whether the last read failed. */
 export type ReplayFiles = { read: () => Promise<Replay[] | null>; failed: boolean };

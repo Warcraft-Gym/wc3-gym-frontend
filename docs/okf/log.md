@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-19
+
+* **Fix**: on the [series page](pages/fixtures-and-series.md) the fixture card follows the reader's standing "Hide results" choice, so "Show result" or an unplayed series no longer shows the other series' results; while hidden, a fixed game names its round's map and a failed replay read says so.
+
 ## 2026-12-18
 
 * **Add**: [Home](pages/member.md) draws "GNL Recent Series": the newest played series and recordings, each row sealed until the reader asks, with one download button per game the format allows. The recordings leave "GNL Upcoming Series", and both panels fold from their title.

@@ -308,7 +308,8 @@ export function NextMatches({
             <Quiet>Could not be loaded.</Quiet>
           ) : (
             <p className="text-sm">No series is booked. A booked time shows here as soon as two players agree one.</p>
-          )}        </>
+          )}
+        </>
       )}
     </HomePanel>
   );

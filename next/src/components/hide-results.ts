@@ -2,8 +2,8 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { hideResultsStored, storeHideResults } from "@/helpers/events.mjs";
 
-/** The spoiler switch of the page around a stage drawing. `StageView` and `SeriesBox` read it,
- *  so a page that offers no switch shows every result. The port of the Vue provide key. */
+/** The spoiler switch of the page around a result. `StageView`, `SeriesBox`, `FixtureSeries` and `EventResults`
+ *  read it, so a page that offers no switch shows every result. The port of the Vue provide key. */
 export const HIDE_RESULTS = createContext(false);
 
 export const useHideResults = () => useContext(HIDE_RESULTS);

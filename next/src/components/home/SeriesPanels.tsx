@@ -235,7 +235,7 @@ export function RecentSeries({ rows, vods, loading, order }: { rows: Row[]; vods
   );
 }
 
-/** The next series of the whole app, the cast ones first; for a captain, first the fixtures of other events
+/** The next GNL series, the cast ones first; for a captain, first the fixtures of other events
  *  they still have to draft; the current season's fixtures sit on their rounds in My Season. */
 export function NextMatches({
   rows,

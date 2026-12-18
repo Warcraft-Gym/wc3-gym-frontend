@@ -25,6 +25,8 @@ const COPY = {
   vod: { title: "Change your VOD", confirm: "Save VOD", label: VIDEO_LABEL, placeholder: VIDEO_PLACEHOLDER },
   addVod: { title: "Add your VOD", confirm: "Add VOD", label: VIDEO_LABEL, placeholder: VIDEO_PLACEHOLDER },
 };
+// An admin editing another member's cast reads no "your"
+const OTHER_TITLE = { channel: "Change channel", vod: "Change VOD", addVod: "Add VOD" };
 // The clock moves the "on now" window, so the chips read it again every minute
 const TICK = 60 * 1000;
 type Platform = keyof typeof PLATFORM_ICONS;
@@ -34,8 +36,9 @@ export type Cast = { id: number; name: string; user_id: number; channel_url: str
 export type CastSeries = { id: number; casts?: Cast[] | null; date_time?: string | null } & Record<string, any>;
 
 /** Who casts a series: one chip per cast with its platform icon, linking to the channel, or to the VOD with a play icon; red while the series is on now.
- *  A member claims, or adds the VOD once the series is over; the owner or an admin edits, pastes a VOD or unclaims. */
-export function CastChips({ series }: { series: CastSeries }) {
+ *  A member claims, or adds the VOD once the series is over; the owner or an admin edits, pastes a VOD or unclaims.
+ *  `dash` draws an em dash for a series nobody casts and nobody can claim, the empty mark of a table cell. */
+export function CastChips({ series, dash = false }: { series: CastSeries; dash?: boolean }) {
   const auth = useAuth();
   const seriesStore = useSeriesStore();
 
@@ -62,6 +65,8 @@ export function CastChips({ series }: { series: CastSeries }) {
   // A series with a result has nothing left to stream, so it takes a VOD instead of a claim
   const scored = !isUnscored(series);
   const canEdit = (cast: Cast) => auth.isAdmin || cast.user_id === myId;
+  // A VOD claim, or a YouTube stream after the result, is one link: its VOD is its channel
+  const oneLink = (cast: Cast) => cast.vod_url === cast.channel_url;
 
   const myTwitch: string | null | undefined = auth.me?.user?.twitch_url;
 
@@ -74,8 +79,10 @@ export function CastChips({ series }: { series: CastSeries }) {
   // The dialog reads the platform off what is typed, as a phone field reads its prefix
   const platformIcon = iconOf(url, "mdi-link-variant");
   const copy = editing ? COPY[field] : scored ? COPY.addVod : COPY.claim;
-  const advice =
-    editing && field === "vod" && !url.trim() ? "Leave this blank to remove your VOD." : linkAdvice(url, field !== "channel");
+  const own = !editing || editing.user_id === myId;
+  const title = own ? copy.title : OTHER_TITLE[field];
+  const blank = own ? "Leave this blank to remove your VOD." : "Leave this blank to remove the VOD.";
+  const advice = editing && field === "vod" && !url.trim() ? blank : linkAdvice(url, field !== "channel", own);
   // A link the backend refuses is never sent; a blank field only removes a VOD
   const canSave = !saving && (url.trim() ? linkOk(url, field !== "channel") : field === "vod");
 
@@ -107,7 +114,13 @@ export function CastChips({ series }: { series: CastSeries }) {
     try {
       const { id } = series;
       // A VOD claim streams nothing, so the video page is its channel too
-      if (!editing) setSaved(await seriesStore.claimSeries(id, url, scored ? url : null));
+      if (!editing) {
+        setSaved(await seriesStore.claimSeries(id, url, scored ? url : null));
+        // The first Twitch claim fills an empty profile channel, so the one-tap button reads it again
+        if (!myTwitch && platformOf(url) === "twitch") auth.fetchMe().catch(() => {});
+      }
+      // A one-link cast keeps nothing once its VOD goes, so a blank VOD removes the claim
+      else if (field === "vod" && !url.trim() && oneLink(editing)) await unclaim(editing);
       else if (field !== "channel") setSaved(await seriesStore.setCastVod(id, editing.id, url.trim() || null));
       else setSaved(await seriesStore.updateCast(id, editing.id, url));
       setDialog(false);
@@ -146,10 +159,12 @@ export function CastChips({ series }: { series: CastSeries }) {
                   Watch VOD
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem render={<a href={cast.channel_url} target="_blank" rel="noopener" />}>
-                <Icon name="mdi-open-in-new" />
-                Open channel
-              </DropdownMenuItem>
+              {!oneLink(cast) ? (
+                <DropdownMenuItem render={<a href={cast.channel_url} target="_blank" rel="noopener" />}>
+                  <Icon name="mdi-open-in-new" />
+                  Open channel
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem onClick={() => edit(cast, "channel")}>
                 <Icon name="mdi-pencil" />
                 Change channel
@@ -178,13 +193,13 @@ export function CastChips({ series }: { series: CastSeries }) {
           <Icon name={scored ? "mdi-movie-plus" : "mdi-video-plus"} />
           {scored ? "Add your VOD" : "Cast this"}
         </Button>
-      ) : !casts.length ? (
+      ) : dash && !casts.length ? (
         <span className="text-muted-foreground">&mdash;</span>
       ) : null}
 
       <Dialog open={dialog} onOpenChange={setDialog}>
         <DialogContent showCloseButton={false} size="sm" className="gap-0 p-0">
-          <DialogTitle className="px-6 pt-5 pb-2">{copy.title}</DialogTitle>
+          <DialogTitle className="px-6 pt-5 pb-2">{title}</DialogTitle>
           <div className="px-6 pt-2 pb-1">
             {/* A textarea, so a long link wraps and stays readable instead of scrolling out of the field */}
             <Field label={copy.label} htmlFor="cast-url" hint={advice} error={error || null}>

@@ -1,11 +1,12 @@
 import { isUnscored } from './season-phase.mjs';
 
-// The host in lower case without www or m, and the path without its query or a trailing slash
+// The host in lower case without www or m, the path without its query or a trailing slash, and the query
 const hostPath = (url) => {
-  const clean = (url || '').trim().replace(/^https?:\/\//i, '').split(/[?#]/)[0];
+  const text = (url || '').trim().replace(/^https?:\/\//i, '').split('#')[0];
+  const clean = text.split('?')[0];
   const cut = clean.indexOf('/');
   const host = (cut < 0 ? clean : clean.slice(0, cut)).toLowerCase().replace(/^(www|m)\./, '');
-  return [host, cut < 0 ? '' : clean.slice(cut).replace(/\/$/, '')];
+  return [host, cut < 0 ? '' : clean.slice(cut).replace(/\/$/, ''), new URLSearchParams(text.slice(clean.length))];
 };
 
 // The platform of a cast, read off its channel URL; nothing is stored
@@ -21,35 +22,41 @@ export const PLATFORM_NAMES = { twitch: 'Twitch', youtube: 'YouTube' };
 
 // One video rather than a channel, by the rule the backend holds a VOD to
 const VIDEO_PATHS = { 'twitch.tv': /^\/videos\/\d+$/, 'youtube.com': /^(\/watch|\/live\/[\w-]+)$/, 'youtu.be': /^\/[\w-]+$/ };
+// A youtube.com /watch link is a video only with a v
+const isVideo = ([host, path, query]) =>
+  (VIDEO_PATHS[host]?.test(path) ?? false) && (host !== 'youtube.com' || path !== '/watch' || Boolean(query.get('v')));
+// The channel pages the backend takes besides a video
+const CHANNEL_PATHS = { 'twitch.tv': /^\/(?!videos$)\w+$/, 'youtube.com': /^\/(@[^/]+(\/live)?|(channel|c|user)\/[^/]+)$/ };
 
-// Whether the backend takes the link: a channel needs a Twitch or YouTube path, a video one of VIDEO_PATHS
+// Whether the backend takes the link: a video, or for a channel also a channel page; no whitespace inside
 export const linkOk = (url, wantVideo) => {
-  const [host, path] = hostPath(url);
-  return wantVideo ? (VIDEO_PATHS[host]?.test(path) ?? false) : Boolean(platformOf(url)) && path !== '';
+  if (/\s/.test((url || '').trim())) return false;
+  const [host, path, query] = hostPath(url);
+  return isVideo([host, path, query]) || (!wantVideo && (CHANNEL_PATHS[host]?.test(path) ?? false));
 };
 
-// What a viewer gets from this link, as a sentence, so the field answers back while you type
-export const linkAdvice = (url, wantVideo) => {
+// What a viewer gets from this link, as a sentence, so the field answers back while you type; `own` is false for another member's cast
+export const linkAdvice = (url, wantVideo, own = true) => {
   const text = (url || '').trim();
   if (!text) {
-    return wantVideo
-      ? 'Paste the video of your cast of this series.'
-      : 'Paste your Twitch channel, or the link of your YouTube stream.';
+    if (wantVideo) return own ? 'Paste the video of your cast of this series.' : 'Paste the video of this cast.';
+    return own ? 'Paste your Twitch channel, or the link of your YouTube stream.' : 'Paste the Twitch channel, or the link of the YouTube stream.';
   }
   const platform = platformOf(text);
   if (!platform) return 'Paste a twitch.tv or youtube.com link.';
-  const [host, path] = hostPath(text);
-  const isVideo = VIDEO_PATHS[host]?.test(path) ?? false;
+  const video = linkOk(text, true);
   if (wantVideo) {
-    return isVideo
+    return video
       ? `Viewers open this ${PLATFORM_NAMES[platform]} video.`
       : `Paste the video itself, not a ${PLATFORM_NAMES[platform]} channel.`;
   }
-  if (!path) return 'Paste the full link to your channel or stream.';
-  if (isVideo && platform === 'youtube') return 'Viewers open this video, and it stays the VOD after the stream.';
-  if (isVideo) return 'Viewers open this Twitch video.';
+  if (!linkOk(text, false)) return own ? 'Paste the full link to your channel or stream.' : 'Paste the full link to the channel or stream.';
+  if (video && platform === 'youtube') return 'Viewers open this video, and it stays the VOD after the stream.';
+  if (video) return 'Viewers open this Twitch video.';
   if (platform === 'youtube') return 'A YouTube channel page does not open the stream. Paste the stream link.';
-  return 'Viewers open your Twitch channel. Add the video link as the VOD afterwards.';
+  return own
+    ? 'Viewers open your Twitch channel. Add the video link as the VOD afterwards.'
+    : 'Viewers open this Twitch channel. Add the video link as the VOD afterwards.';
 };
 
 // A profile channel, typed as a handle or pasted as a link, normalised to what gets stored.

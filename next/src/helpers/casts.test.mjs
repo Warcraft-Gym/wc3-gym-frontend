@@ -56,9 +56,37 @@ test('a video is one Twitch or YouTube video, not a channel', () => {
   for (const url of ['twitch.tv/videos/123?t=1h2m', 'https://youtu.be/abc_-1', 'https://www.youtube.com/watch?v=abc', 'https://www.youtube.com/live/abc-1']) {
     assert.equal(linkOk(url, true), true, url);
   }
-  for (const url of ['twitch.tv/you', 'https://www.youtube.com/@you/live', 'twitch.tv/videos/abc']) {
+  for (const url of ['twitch.tv/you', 'https://www.youtube.com/@you/live', 'twitch.tv/videos/abc', 'youtube.com/watch', 'youtube.com/watch?list=abc']) {
     assert.equal(linkOk(url, true), false, url);
   }
+});
+
+test('a channel takes only the link shapes the backend takes', () => {
+  const accepted = [
+    'twitch.tv/gnlcaster',
+    'https://m.twitch.tv/GNLcaster/',
+    'youtube.com/@gnl',
+    'https://www.youtube.com/@gnl/live',
+    'https://www.youtube.com/channel/UCabc-123_x', 'https://www.youtube.com/@ウォークラフト',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42',
+    'youtu.be/dQw4w9WgXcQ',
+  ];
+  for (const url of accepted) assert.equal(linkOk(url, false), true, url);
+  const refused = ['twitch.tv/a/b', 'twitch.tv/videos', 'youtube.com/watch', 'youtube.com/watch?v=', 'youtube.com/feed/trending', 'twitch.tv/gnl caster'];
+  for (const url of refused) assert.equal(linkOk(url, false), false, url);
+  // a Twitch or YouTube link of no shape asks for the full link, and a video field still asks for the video
+  assert.equal(linkAdvice('youtube.com/feed/trending', false), 'Paste the full link to your channel or stream.');
+  assert.equal(linkAdvice('twitch.tv/a/b', false), 'Paste the full link to your channel or stream.');
+  assert.equal(linkAdvice('youtube.com/watch?list=abc', true), 'Paste the video itself, not a YouTube channel.');
+});
+
+test("another member's cast reads without your", () => {
+  assert.equal(linkAdvice('', false, false), 'Paste the Twitch channel, or the link of the YouTube stream.');
+  assert.equal(linkAdvice('', true, false), 'Paste the video of this cast.');
+  assert.equal(linkAdvice('twitch.tv/grubby', false, false), 'Viewers open this Twitch channel. Add the video link as the VOD afterwards.');
+  assert.equal(linkAdvice('twitch.tv', false, false), 'Paste the full link to the channel or stream.');
+  // a sentence with no your reads the same for both
+  assert.equal(linkAdvice('twitch.tv/videos/2233445566', true, false), 'Viewers open this Twitch video.');
 });
 
 test('a profile channel takes a handle or a channel link and answers one URL', () => {

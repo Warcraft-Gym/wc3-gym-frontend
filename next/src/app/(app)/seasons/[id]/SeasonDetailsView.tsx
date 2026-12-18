@@ -378,7 +378,7 @@ export function SeasonDetailsView({ id }: { id: string }) {
                   </td>
                   <td className="whitespace-nowrap">{row.date_time ? formatDateTime(row.date_time) : timeMissing(row, "Not scheduled")}</td>
                   <td>
-                    <CastChips series={row as CastSeries} />
+                    <CastChips series={row as CastSeries} dash />
                   </td>
                 </tr>
               ))

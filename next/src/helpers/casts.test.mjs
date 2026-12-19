@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { channelInput, linkAdvice, linkOk, platformOf, onNow } from './casts.mjs';
+import { castLabel, channelInput, linkAdvice, linkOk, platformOf, onNow } from './casts.mjs';
 
 test('the platform is the host of the channel URL', () => {
   assert.equal(platformOf('https://www.twitch.tv/grubby'), 'twitch');
@@ -126,4 +126,14 @@ test('the wrong platform or a link that is no channel says what to paste', () =>
   assert.equal(channelInput('youtube', 'youtube.com/feed/subscriptions').url, null);
   // A link copied from a channel sub-page still names the channel
   assert.deepEqual(channelInput('twitch', 'twitch.tv/grubby/about'), { url: 'https://twitch.tv/grubby' });
+});
+
+test("a chip names the platform on its caster's own list, and the caster everywhere else", () => {
+  const cast = { name: 'Caster', user_id: 7, channel_url: 'https://twitch.tv/caster' };
+  assert.equal(castLabel(cast, 7), 'Twitch');
+  assert.equal(castLabel({ ...cast, channel_url: 'https://youtube.com/live/abc' }, 7), 'YouTube');
+  assert.equal(castLabel(cast), 'Caster');
+  assert.equal(castLabel(cast, 8), 'Caster');
+  // A link with no known platform keeps the name
+  assert.equal(castLabel({ ...cast, channel_url: 'https://kick.com/caster' }, 7), 'Caster');
 });

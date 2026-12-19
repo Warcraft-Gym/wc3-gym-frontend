@@ -11,7 +11,7 @@ import { BetDialog } from "@/components/fantasy/BetDialog";
 import { FantasyPanel } from "@/components/home/FantasyPanel";
 import { MyEvents } from "@/components/home/MyEvents";
 import { MySeason } from "@/components/home/MySeason";
-import { NextMatches } from "@/components/home/SeriesPanels";
+import { NextMatches, RecentSeries } from "@/components/home/SeriesPanels";
 import { UpcomingEvents } from "@/components/home/UpcomingEvents";
 import { creationOpen, fantasyState, openBets } from "@/helpers/fantasy-panel.mjs";
 import { PANEL_ORDER, homeSeason, myEventCards, seasonFixtures, upcomingEvents } from "@/helpers/home-hub.mjs";
@@ -298,12 +298,12 @@ export function HomeView() {
           <NextMatches
             rows={hub?.next ?? []}
             casts={hub?.casts_upcoming ?? []}
-            vods={hub?.casts_recent ?? []}
             fixtures={drafts.others}
             loading={loading}
             failed={!hub}
             order={PANEL_ORDER.next}
           />
+          <RecentSeries rows={hub?.recent ?? []} vods={hub?.casts_recent ?? []} loading={loading} order={PANEL_ORDER.recent} />
           {/* drawn once its reads say it has something to offer, so it never shows and then vanishes */}
           {fantasy.state ? (
             <FantasyPanel state={fantasy.state} rows={fantasy.rows} loading={false} order={PANEL_ORDER.fantasy} onBet={setBetSeries} />

@@ -106,18 +106,19 @@ const HIDE_RESULTS_KEY = 'hideResults';
 // never be confused with the storage key above
 export const HIDE_RESULTS = Symbol('hideResults');
 
-export function hideResultsStored(store = globalThis.localStorage) {
+// The reader's choice: '1' hides, '0' shows, no key is no choice yet, which reads as the page's own default
+export function hideResultsStored(store = globalThis.localStorage, byDefault = false) {
   try {
-    return store.getItem(HIDE_RESULTS_KEY) === '1';
+    const choice = store.getItem(HIDE_RESULTS_KEY);
+    return choice === '1' ? true : choice === '0' ? false : byDefault;
   } catch {
-    return false;  // a browser with storage blocked shows the results
+    return byDefault;  // a browser with storage blocked reads the page's own default
   }
 }
 
 export function storeHideResults(on, store = globalThis.localStorage) {
   try {
-    if (on) store.setItem(HIDE_RESULTS_KEY, '1');
-    else store.removeItem(HIDE_RESULTS_KEY);
+    store.setItem(HIDE_RESULTS_KEY, on ? '1' : '0');
   } catch {
     // a browser with storage blocked forgets the choice on the next load
   }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime, Settings } from 'luxon';
-import { checkinLine, currentRound, roundCards, roundEnd, roundEndLine, roundLabel, roundOver, roundStateChip, sitOutUndo, waitingLines, answerState } from './rounds.mjs';
+import { checkinLine, currentRound, playerDuties, roundCards, roundEnd, roundEndLine, roundLabel, roundOver, roundStateChip, sitOutUndo, waitingLines, answerState } from './rounds.mjs';
 
 // The locale names the zone: "GMT+2" for Berlin and "EDT" for New York in en-US, where en-GB reads "CEST" and "GMT-4"
 Settings.defaultLocale = 'en-US';
@@ -312,4 +312,23 @@ test('the way back from sitting out restores each round it turned out, and count
     { playday: 5, available: null },
   ]);
   assert.equal(count, 2);
+});
+
+const ANN = { id: 7, name: 'Ann' };
+const HOSTED = { player1_id: 7, player2_id: 8, host_player_id: 7, player1_pick_map: 'Echo Isles', player2_pick_map: 'Last Refuge' };
+
+test('a round card speaks to the owner of the page as "You"', () => {
+  assert.deepEqual(playerDuties(HOSTED, ANN, true), { host: 'You host and ban first', pick: 'Your pick: Echo Isles' });
+});
+
+test('a round card names the player to a visitor', () => {
+  assert.deepEqual(playerDuties(HOSTED, ANN, false), { host: 'Ann hosts and bans first', pick: "Ann's pick: Echo Isles" });
+});
+
+test('a player who does not host and picks no map gets neither line, for the owner and a visitor', () => {
+  const guest = { player1_id: 8, player2_id: 7, host_player_id: 8, player1_pick_map: 'Echo Isles', player2_pick_map: null };
+  assert.deepEqual(playerDuties(guest, ANN, true), { host: null, pick: null });
+  assert.deepEqual(playerDuties(guest, ANN, false), { host: null, pick: null });
+  // as player 2 they read their own pick, not the other side's
+  assert.equal(playerDuties({ ...guest, player2_pick_map: 'Last Refuge' }, ANN, false).pick, "Ann's pick: Last Refuge");
 });

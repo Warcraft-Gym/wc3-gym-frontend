@@ -28,6 +28,7 @@ test('the open league, map, config, player and team reads are edge cached', () =
     '/api/leagues', '/api/maps', '/api/maps?limit=500', '/api/config/w3c', '/api/config/settings/fantasy_bet_points_value',
     '/api/events/12/ladder/players', '/api/users/3/ladder', '/api/users/3/ladder?season_id=2', '/api/users/3/history',
     '/api/users/3/ladder/w3c-season', '/api/users/3/ladder/w3c-season?race=HU',
+    '/api/users/3/casts?limit=20&offset=0', '/api/users/3/casts?limit=20&offset=40',
     '/api/events/12/teams', '/api/events/12/teams/basic', '/api/events/12/teams/7',
     '/api/leagues/1/teams', '/api/leagues/1/teams/basic', '/api/leagues/1/teams/7',
   ]) {
@@ -42,6 +43,15 @@ test('the open achievement and stage reads of an event are edge cached', () => {
     '/api/events/12/series?player_id=3', '/api/events/12/series?is_fantasy_match=true',
   ]) {
     assert.equal(edgeCached.test(url), true, url);
+  }
+});
+
+test('the replays of one series are edge cached, and a read after a write keeps the bearer', () => {
+  for (const url of ['/api/series/9/replays', '/api/series/120/replays']) {
+    assert.equal(edgeCached.test(url), true, url);
+  }
+  for (const url of ['/api/series/9/replays?t=123', '/api/series/9', '/api/series/9/games', '/api/player-series/9/replays/1', '/api/cup-series/9/replays', '/api/series/9/replays/1']) {
+    assert.equal(edgeCached.test(url), false, url);
   }
 });
 
@@ -63,6 +73,7 @@ test('caller-dependent reads and other queries keep the bearer', () => {
     '/api/maps/sources', '/api/maps/sources/liquipedia', '/api/maps/sources/liquipedia?q=autumn',
     '/api/leagues/5', '/api/leagues/5?archived=false', '/api/events/5', '/api/config/settings', '/api/maps/ladder-import', '/api/maps/sources', '/api/maps?limit=500&t=123',
     '/api/users/3/ladder?t=123', '/api/users/3/ladder?season_id=2&t=123', '/api/users/3/ladder/w3c-season?race=HU&t=123', '/api/events/12/teams?t=123',
+    '/api/users/3/casts', '/api/users/3/casts?limit=20&offset=0&t=123',
     '/api/events/12/teams/7/availability', '/api/config/discord-roles',
     '/api/events/12/series', '/api/events/12/series?match_id=5', '/api/events/12/series?team_id=5', '/api/events/12/entrants', '/api/events/12/entrants?t=123', '/api/events/12/stages/4/series?t=123',
   ]) {

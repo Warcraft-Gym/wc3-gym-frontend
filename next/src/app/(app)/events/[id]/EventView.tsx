@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/Icon";
-import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toneClass } from "@/components/ui/tone";
@@ -20,6 +18,7 @@ import { HistoricalBoard } from "@/components/koth/HistoricalBoard";
 import { KothNightBoard } from "@/components/koth/KothNightBoard";
 import { StreamLinks } from "@/components/koth/StreamLinks";
 import { HIDE_RESULTS, useHideResultsSwitch } from "@/components/hide-results";
+import { HideResultsSwitch } from "@/components/HideResultsSwitch";
 import { PlayerName } from "@/components/PlayerName";
 import { RaceIcon } from "@/components/RaceIcon";
 import { SignupDialog } from "@/components/SignupDialog";
@@ -105,7 +104,7 @@ export function EventView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
 
   // The switch is per viewer and per browser, not per event, and every stage drawing reads it
-  const [hideResults, setHideResults] = useHideResultsSwitch();
+  const [hideResults] = useHideResultsSwitch();
   // The tab the address names; a pick writes it back, so a link opens the same tab
   // An address with no tab opens the page's own first tab, which is the results of a finished event
   const [picked, setPicked] = useState<string | null>(() => search.get("tab"));
@@ -373,12 +372,7 @@ export function EventView({ id }: { id: string }) {
       .filter(Boolean)
       .join(" · ");
 
-  const hideSwitch = (
-    <Label className="flex items-center gap-2">
-      <Switch checked={hideResults} onCheckedChange={setHideResults} />
-      Hide results
-    </Label>
-  );
+  const hideSwitch = <HideResultsSwitch />;
 
   // The pieces of the page; the tabs and the one page lay them out
   const sections = {

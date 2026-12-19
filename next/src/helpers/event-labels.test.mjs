@@ -4,7 +4,7 @@ import process from 'node:process';
 
 import {
   dateRange, ENTRANT_KINDS, eventLabel, eventSummary, leaguePayload, ROUND_END_ZONES, SEED_SOURCES, seriesPerEntrant, seriesPerFixture,
-  STATE_COLOR, STATE_LABEL, stateOf, titleOf, modeLabel } from './event-labels.mjs';
+  STATE_COLOR, STATE_LABEL, stateOf, titleOf, modeLabel, MAP_RULES, mapRuleTitle } from './event-labels.mjs';
 
 process.env.TZ = 'Australia/Sydney';  // UTC+10, so a wall time and its stored instant differ
 
@@ -133,4 +133,10 @@ test('a list row carries no ffa flag, so a free for all stage tells it', () => {
   assert.equal(modeLabel({ kind: 'cup', stages: [{ format: 'swiss' }, { format: 'single_elimination' }] }), '1v1 cup');
   // a read that names the flag is believed over the stages
   assert.equal(modeLabel({ kind: 'cup', ffa: false, stages: [{ format: 'ffa' }] }), '1v1 cup');
+});
+
+test('a shown map rule reads all five rules, and the season rule select still offers the four', () => {
+  assert.deepEqual(['veto', 'loser', 'host', 'fixed', 'decider'].map(mapRuleTitle), ['Veto', 'Loser picks', 'Host picks', 'Fixed map', 'The map the veto leaves']);
+  assert.deepEqual(MAP_RULES.map((rule) => rule.value), ['veto', 'loser', 'host', 'fixed']);
+  assert.equal(mapRuleTitle(null), '—');
 });

@@ -20,6 +20,11 @@ export const platformOf = (url) => {
 export const PLATFORM_ICONS = { twitch: 'mdi-twitch', youtube: 'mdi-youtube' };
 export const PLATFORM_NAMES = { twitch: 'Twitch', youtube: 'YouTube' };
 
+// A chip names its caster, or the platform on the caster's own list, which names them already; an unknown platform keeps the name
+/** @param {{ name: string, user_id: number, channel_url?: string | null }} cast @param {number} [ofCaster] @returns {string} */
+export const castLabel = (cast, ofCaster) =>
+  (cast.user_id === ofCaster && PLATFORM_NAMES[platformOf(cast.channel_url)]) || cast.name;
+
 // One video rather than a channel, by the rule the backend holds a VOD to
 const VIDEO_PATHS = { 'twitch.tv': /^\/videos\/\d+$/, 'youtube.com': /^(\/watch|\/live\/[\w-]+)$/, 'youtu.be': /^\/[\w-]+$/ };
 // A youtube.com /watch link is a video only with a v

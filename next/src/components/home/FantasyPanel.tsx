@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/Icon";
 import { PlayerName } from "@/components/PlayerName";
 import { HomePanel, ROW, SkeletonRows } from "@/components/home/HomePanel";
+import { Zone } from "@/components/home/SeriesPanels";
 import { seriesWhen } from "@/helpers/home-hub.mjs";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -56,6 +57,7 @@ export function FantasyPanel({
               <div key={row.id} className={ROW}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="tnum text-sm text-muted-foreground">{seriesWhen(row)}</span>
+                  <Zone row={row} />
                   <Button size="sm" variant={row.myBet ? "outline" : "default"} className="ml-auto" onClick={() => onBet(row)}>
                     {row.myBet ? "Change bet" : "Place bet"}
                   </Button>

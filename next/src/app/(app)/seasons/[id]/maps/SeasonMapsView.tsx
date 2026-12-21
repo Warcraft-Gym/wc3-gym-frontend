@@ -17,7 +17,7 @@ import { StatusAlert } from "@/components/StatusAlert";
 import { W3CIcon } from "@/components/W3CIcon";
 import { toneClass } from "@/components/ui/tone";
 import { DEFAULT_RULES } from "@/helpers/best-of.mjs";
-import { MAP_RULES, titleOf } from "@/helpers/event-labels.mjs";
+import { MAP_RULES, mapRuleTitle, titleOf } from "@/helpers/event-labels.mjs";
 import { orderOf, orderProblem, vetoLimits } from "@/helpers/pick-ban.mjs";
 import { hideMissingImage } from "@/helpers/team-image";
 import { useMapStore, useSeason } from "@/stores";
@@ -71,7 +71,7 @@ export function SeasonMapsView({ id }: { id: string }) {
   // Which outcome of the order fills each game: veto games take the picks in order, then the maps left over
   const pickSides = order.filter((step) => step.startsWith("Pick")).map((step) => step.slice(-1));
   const fills = ((nextPick = 0, usedLeftOver = 0) => rules.map((rule, i) => {
-    let source = titleOf(MAP_RULES, rule);
+    let source = mapRuleTitle(rule);
     let short = false;
     if (rule === "veto") {
       if (nextPick < pickSides.length) {

@@ -40,6 +40,7 @@ export function SeriesBox({
   round = "", // the column the box sits in, so a screen reader hears it per box
   flat, // inside a list, the card around it draws the border
   readonly, // the series page opens nothing, so its names link
+  named = false, // the page of this one series: both sides keep their names and seeds while results are hidden
   rosters = {}, // the players of each team entrant, by entrant id
   fed, // a lobby seated by the round before it, not by the seeds
   onOpen,
@@ -59,6 +60,7 @@ export function SeriesBox({
   round?: string;
   flat?: boolean;
   readonly?: boolean;
+  named?: boolean;
   rosters?: Record<string, Row[]>;
   fed?: boolean;
   onOpen?: (series: Row) => void;
@@ -85,14 +87,16 @@ export function SeriesBox({
   const stateWord = seats.length && state === "pending" ? "Waiting for the round before" : STATE_WORD[state];
   const winner = hidden ? null : winnerSide(series);
 
-  const player = (side: number) => shownPlayer(series, side, hidden);
-  const team = (side: number) => shownTeam(series, side, hidden);
+  // a side a feeder filled is blank while hidden, except on the page of this one series, whose header names both
+  const masked = hidden && !named;
+  const player = (side: number) => shownPlayer(series, side, masked);
+  const team = (side: number) => shownTeam(series, side, masked);
   const race = (side: number) => series[`player${side}_race`] || undefined;
   // The stage row carries the rating of the race it names; a row without the field lets the line read its own
   const mmr = (side: number) => series[`player${side}_mmr`];
   const score = (side: number) => (hidden ? "" : series[`player${side}_score`] ?? "");
   // The stage series read names each side's seed, and none where the event hides seeds
-  const seed = (side: number) => sideSeed(series, side, hidden);
+  const seed = (side: number) => sideSeed(series, side, masked);
   // One seed gutter for both sides, so the two names start at the same edge
   const seeded = seed(1) != null || seed(2) != null;
   // An empty side reads "Bye", the series that feeds it, or "To be decided"
@@ -102,8 +106,8 @@ export function SeriesBox({
   // fields the players it names alone, so a side nobody has named yet reads empty.
   const roster = (side: number): Row[] => {
     if (!team(side)) return [];
-    const named = sideRoster(series, side);
-    if (named.length) return named.map((one: Row) => ({ player: one, race: one.signup_race }));
+    const fielded = sideRoster(series, side);
+    if (fielded.length) return fielded.map((one: Row) => ({ player: one, race: one.signup_race }));
     const drafted = player(side);
     if (drafted) return [{ player: drafted, race: race(side), mmr: mmr(side) }];
     if (series.pick_rule) return [];

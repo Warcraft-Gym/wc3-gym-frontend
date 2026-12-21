@@ -1,5 +1,18 @@
 # Bundle history
 
+## 2026-12-19
+
+* **Fix**: on the [series page](pages/fixtures-and-series.md) the fixture card follows the reader's standing "Hide results" choice, so "Show result" or an unplayed series no longer shows the other series' results; while hidden, a fixed game names its round's map and a failed replay read says so.
+
+## 2026-12-18
+
+* **Add**: [Home](pages/member.md) draws "GNL Recent Series": the newest played series and recordings, each row sealed until the reader asks, with one download button per game the format allows. The recordings leave "GNL Upcoming Series", and both panels fold from their title.
+* **Add**: the [player page](pages/players-and-stats.md) draws a "Casts" card, the series a member cast, from `GET /users/{id}/casts`.
+* **Update**: the [series page](pages/fixtures-and-series.md) gives every reader a replay download per game and opens with the result hidden: "Show result" shows it for one visit, and the "Hide results" switch holds the reader's standing choice.
+* **Update**: "GNL Upcoming Series" on [Home](pages/member.md) lists GNL series only, as its title says; the upcoming list keeps every event.
+* **Update**: a series time on Home, the upcoming list and the casts card carries its zone as a short offset after it; the line "Times in your zone" is gone.
+* **Fix**: a round card names the player to a visitor where it said "You host and ban first", and the map rule the veto decides reads "The map the veto leaves" where it printed its raw name.
+
 ## 2026-12-14
 
 * **Update**: [Home](pages/member.md) takes the current season's name, phase, signup and scheduling switches, check-in days and dates from its `/me` row, laid over the season-list row of the same id, when the list holds that season and does not mark it unpublished (`homeSeason`). In every other case the season is the list row of that id, else the latest season of the list. When a later `/me` answer changes the season Home follows, Home reads that season's `GET /player-series`. [The backend contract](concepts/backend-contract.md) lists the `/me` season fields Home reads.

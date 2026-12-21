@@ -7,11 +7,12 @@ import { isUnscored } from './season-phase.mjs';
 import { isLobby } from './stage-view.mjs';
 import { myNight } from './koth.mjs';
 import { modeLabel } from './event-labels.mjs';
+import { gmt } from './timezone.mjs';
 
 /** The CSS order of each Home panel. One order drives both layouts: the phone stack, and the panels
  *  inside each desktop column, where the GNL panels stand on the left and the events on the right.
  *  On a phone the member's own season and own events come first, then what is coming up. */
-export const PANEL_ORDER = { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 };
+export const PANEL_ORDER = { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 };
 
 // The kinds of event the events side lists; a GNL season sits in My Season, a KOTH night on its own page
 const EVENT_KINDS = ['cup', 'signup'];
@@ -120,6 +121,16 @@ export const seriesWhen = (row, now = DateTime.now()) => {
   return at < now ? `Started ${at.toFormat('HH:mm')}` : at.toFormat('ccc d LLL, HH:mm');
 };
 
+/** The zone a series time reads in, as its offset at the series' own instant, "GMT+1", "GMT−3:30" or "GMT",
+ *  so daylight saving moves it with the date; '' for a row with no time and for a played series, which prints its day alone.
+ *  @param {any} row @param {string} [zone] the reader's zone, else the zone of this browser */
+export const seriesZone = (row, zone) => {
+  // a played series prints its day alone, and a day carries no zone
+  if (!row?.date_time || !isUnscored(row)) return '';
+  const at = zone ? local(row.date_time).setZone(zone) : local(row.date_time);
+  return at.isValid ? gmt(at.offset) : '';
+};
+
 /** The day a recorded series was played on the reader's clock, "Sat 12 Dec", with the year when it is not this year.
  *  @param {any} row @param {*} [now] */
 export const playedDay = (row, now = DateTime.now()) => {
@@ -132,16 +143,50 @@ export const playedDay = (row, now = DateTime.now()) => {
 const MAX_NEXT = 5;
 
 /** The groups of Upcoming Series: the cast series to play, then the next series that group does not hold,
- *  five in all, then the newest recordings. Each list keeps the order the GET /home/series answer serves.
- *  @param {any[]} [next] @param {any[]} [castsUpcoming] @param {any[]} [castsRecent] */
-export const seriesGroups = (next = [], castsUpcoming = [], castsRecent = []) => {
+ *  five in all. Each list keeps the order the GET /home/series answer serves.
+ *  @param {any[]} [next] @param {any[]} [castsUpcoming] */
+export const seriesGroups = (next = [], castsUpcoming = []) => {
   const casts = castsUpcoming.slice(0, MAX_NEXT);
   const cast = new Set(casts.map((row) => Number(row.id)));
   return {
     casts,
     next: next.filter((row) => !cast.has(Number(row.id))).slice(0, MAX_NEXT - casts.length),
-    vods: castsRecent,
   };
+};
+
+/** The groups of Recent Series: the newest played series, then the newest recordings that group does not hold.
+ *  Each list keeps the order the GET /home/series answer serves.
+ *  @param {any[]} [recent] @param {any[]} [castsRecent] */
+export const recentGroups = (recent = [], castsRecent = []) => {
+  const listed = new Set(recent.map((row) => Number(row.id)));
+  return { completed: recent, vods: castsRecent.filter((row) => !listed.has(Number(row.id))) };
+};
+
+/** What a recent row draws: the day it was played, the name of the toggle that opens it, which starts with
+ *  that day and names the series, the name of the button that shows the result, the result in pairing order,
+ *  "Ann 2 – 1 Bob", or null while there is none, and the most games the series can hold, which the replays list.
+ *  @param {any} row @param {*} [now] */
+export const recentRow = (row, now = DateTime.now()) => {
+  const day = playedDay(row, now);
+  const [one, two] = [1, 2].map((side) => row?.[`player${side}`]?.name ?? row?.[`team${side}`]?.name ?? 'To be decided');
+  return {
+    day,
+    label: `${day}, details of ${one} vs ${two}`,
+    reveal: `Show result of ${one} vs ${two}`,
+    result: row && !isUnscored(row) ? `${one} ${row.player1_score} – ${row.player2_score} ${two}` : null,
+    games: Number(row?.games) || 3,
+  };
+};
+
+/** What one game's button of a recent row gives once clicked: its stored file, or the words the Discord result
+ *  card prints for it, "Game not played" past the games the score adds up to, else "No replay saved".
+ *  @param {any} row @param {number} game @param {any[]} [replays] the GET /series/{id}/replays answer */
+export const gameFile = (row, game, replays = []) => {
+  const stored = replays.find((replay) => Number(replay.game_no) === game);
+  if (stored) return { url: stored.url, note: null };
+  // a series with no score names no games played, so a missing file is never called a game not played
+  const played = isUnscored(row ?? {}) ? Infinity : Number(row.player1_score) + Number(row.player2_score);
+  return { url: null, note: game > played ? 'Game not played' : 'No replay saved' };
 };
 
 /** Where the member stands in the current season, from its /me seasons row: on a team ('playing'),

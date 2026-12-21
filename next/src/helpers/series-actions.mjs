@@ -1,5 +1,6 @@
 // The three steps two sides take on a series, in order: agree a time, veto the maps, report the result
 import { DateTime } from 'luxon';
+import { mapRuleTitle } from './event-labels.mjs';
 import { rulesOf } from './map-order.mjs';
 import { isUnscored } from './season-phase.mjs';
 
@@ -71,8 +72,9 @@ export const seriesSteps = (series, viewer = {}, now = DateTime.now()) => {
   return { steps, next, mayAct: actsForSeries(series, viewer) };
 };
 
-// How each rule gives the map of the game after the next one
-const NEXT_MAP = { fixed: 'the round map', loser: 'the loser picks', veto: 'the veto gives it', host: 'the host picks' };
+// How each rule gives the map of the game after the next one; the decider reads as its rule title does, inside a sentence
+const decider = mapRuleTitle('decider');
+const NEXT_MAP = { fixed: 'the round map', loser: 'the loser picks', veto: 'the veto gives it', host: 'the host picks', decider: decider[0].toLowerCase() + decider.slice(1) };
 
 /** The map fact of a series: the next game to play, the map it plays, and the rule that gives the
  *  map after it. Null once every game is played. `games` names the map and the winner of each game.
@@ -87,6 +89,20 @@ export const seriesMapLine = (mapRules, games = []) => {
   const after = NEXT_MAP[rules[index + 1]];
   return after ? `Game ${index + 1} on ${map}, then ${after}` : `Game ${index + 1} on ${map}`;
 };
+
+/** Whether a series page hides the result from a reader who has made no choice: it does, for a guest and an admin
+ *  too, except from a reader who plays in the series, on either side or in a side's named roster, who knows it.
+ *  @param {any} series @param {number|null|undefined} viewerId @param {any} [stageRow] the fixture's row of the series */
+export const hidesResultByDefault = (series, viewerId, stageRow = null) => {
+  if (viewerId == null) return true;
+  const players = [series?.player1_id, series?.player2_id, ...(stageRow?.sides ?? []).map((seat) => seat.user_id)];
+  return !players.some((id) => id != null && Number(id) === Number(viewerId));
+};
+
+/** The map a game row names: every map while the results show, and only a fixed map while they are hidden,
+ *  because every other map is chosen as the series plays. Null for a game that names none.
+ *  @param {string} rule @param {string|null|undefined} map @param {boolean} hidden */
+export const shownGameMap = (rule, map, hidden) => (hidden && rule !== 'fixed' ? null : map ?? null);
 
 /** The other side of a series, read from one player's side. Null when the series is not his.
  *  @param {any} series @param {number|null} [playerId] */

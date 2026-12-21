@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
-import { PANEL_ORDER, captainRow, cupSeriesLine, homeRounds, homeSeason, myEventCards, ownScore, playedDay, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, teamMatch, upcomingEvents } from './home-hub.mjs';
+import { PANEL_ORDER, captainRow, cupSeriesLine, gameFile, homeRounds, homeSeason, myEventCards, ownScore, playedDay, recentGroups, recentRow, rowContext, seasonFixtures, seasonState, seriesGroups, seriesWhen, seriesZone, teamMatch, upcomingEvents } from './home-hub.mjs';
 
-test('on a phone the own season and the own events come first, then the upcoming series and events, then fantasy', () => {
-  assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, upcoming: 4, fantasy: 5 });
+test('on a phone the own season and the own events come first, then the upcoming and the recent series, the events, then fantasy', () => {
+  assert.deepEqual(PANEL_ORDER, { games: 1, mine: 2, next: 3, recent: 4, upcoming: 5, fantasy: 6 });
 });
 
 test('a series already under way reads the time it started', () => {
@@ -149,6 +149,30 @@ test('a home series row names its league once', () => {
   assert.equal(rowContext({}), '');
 });
 
+test('a series time carries the offset of its own instant, so daylight saving gives July and December two zones', () => {
+  const july = { date_time: '2026-07-15T18:00:00Z' };
+  const december = { date_time: '2026-12-15T18:00:00Z' };
+  assert.equal(seriesZone(july, 'Europe/London'), 'GMT+1');
+  assert.equal(seriesZone(december, 'Europe/London'), 'GMT');
+  assert.equal(seriesZone(july, 'America/New_York'), 'GMT−4');
+  assert.equal(seriesZone(december, 'America/New_York'), 'GMT−5');
+});
+
+test('a series time in a half-hour zone keeps its minutes', () => {
+  assert.equal(seriesZone({ date_time: '2026-12-15T18:00:00Z' }, 'Asia/Kolkata'), 'GMT+5:30');
+  assert.equal(seriesZone({ date_time: '2026-12-15T18:00:00Z' }, 'America/St_Johns'), 'GMT−3:30');
+});
+
+test('a played series carries no zone, because it prints its day alone', () => {
+  assert.equal(seriesZone({ date_time: '2026-07-11T19:00:00Z', player1_score: 2, player2_score: 0 }, 'Europe/London'), '');
+});
+
+test('a row with no time carries no zone', () => {
+  assert.equal(seriesZone({ date_time: null, player1_score: 2, player2_score: 0 }, 'Europe/London'), '');
+  assert.equal(seriesZone({}, 'Asia/Kolkata'), '');
+  assert.equal(seriesZone(null), '');
+});
+
 test('a scored series with no time never had one written down', () => {
   const now = DateTime.fromISO('2026-09-21T12:00:00Z');
   assert.equal(seriesWhen({ date_time: null, player1_score: 2, player2_score: 0 }, now), 'Not recorded');
@@ -260,22 +284,19 @@ test("a team match names the other team, how far its series are, and the match p
 test('the cast series lead Upcoming Series and the next series fill the five places, none of them twice', () => {
   const next = [1, 2, 3, 4, 5].map((id) => ({ id }));
   const casts = [{ id: 2 }, { id: 7 }];
-  const vods = [{ id: 30 }, { id: 20 }];
-  const groups = seriesGroups(next, casts, vods);
-  assert.deepEqual(groups.casts.map((row) => row.id), [2, 7]);
-  assert.deepEqual(groups.next.map((row) => row.id), [1, 3, 4]);
-  assert.deepEqual(groups.vods.map((row) => row.id), [30, 20]);
+  const groups = seriesGroups(next, casts);
+  assert.deepEqual(groups, { casts, next: [{ id: 1 }, { id: 3 }, { id: 4 }] });
 });
 
 test('with no cast series the next group is the first five next series', () => {
   const next = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
-  assert.deepEqual(seriesGroups(next), { casts: [], next: next.slice(0, 5), vods: [] });
-  assert.deepEqual(seriesGroups(), { casts: [], next: [], vods: [] });
+  assert.deepEqual(seriesGroups(next), { casts: [], next: next.slice(0, 5) });
+  assert.deepEqual(seriesGroups(), { casts: [], next: [] });
 });
 
 test('a cast series past the cast group stays in the next group with its cast', () => {
   const next = [1, 2, 3, 4, 5].map((id) => ({ id, cast: { name: 'Caster', url: 'https://twitch.tv/caster' } }));
-  const groups = seriesGroups(next, next.slice(0, 3), []);
+  const groups = seriesGroups(next, next.slice(0, 3));
   assert.deepEqual(groups.next.map((row) => row.id), [4, 5]);
   assert.equal(groups.next[0].cast.name, 'Caster');
 });
@@ -286,4 +307,65 @@ test('a recording reads the day it was played, with the year once it is not this
   assert.equal(playedDay({ date_time: '2026-12-12T12:00:00Z' }, now), at('2026-12-12T12:00:00Z').toFormat('ccc d LLL'));
   assert.equal(playedDay({ date_time: '2025-06-14T12:00:00Z' }, now), at('2025-06-14T12:00:00Z').toFormat('ccc d LLL yyyy'));
   assert.equal(playedDay({ date_time: null, player1_score: 2, player2_score: 1 }, now), 'Not recorded');
+});
+
+test('recent series lists the played series, then the recordings it does not list already, in the order served', () => {
+  const recent = [{ id: 9 }, { id: 7 }, { id: 4 }];
+  const vods = [{ id: 8 }, { id: 7 }, { id: 3 }, { id: '4' }];
+  assert.deepEqual(recentGroups(recent, vods), { completed: recent, vods: [{ id: 8 }, { id: 3 }] });
+});
+
+test('recent series with one list holds that list alone', () => {
+  const vods = [{ id: 8 }, { id: 3 }];
+  assert.deepEqual(recentGroups([], vods), { completed: [], vods });
+  assert.deepEqual(recentGroups([{ id: 8 }]), { completed: [{ id: 8 }], vods: [] });
+  assert.deepEqual(recentGroups(), { completed: [], vods: [] });
+});
+
+test('a recent row opens on a toggle that starts with its day, and reads its result player 1 first with both names', () => {
+  const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
+  const played = '2026-12-17T12:00:00Z';
+  const day = playedDay({ date_time: played }, now);
+  const row = { date_time: played, player1: { name: 'Ann' }, player2: { name: 'Bob' }, player1_score: 1, player2_score: 2, games: 5 };
+  assert.deepEqual(recentRow(row, now), {
+    day,
+    label: `${day}, details of Ann vs Bob`,
+    reveal: 'Show result of Ann vs Bob',
+    result: 'Ann 1 – 2 Bob',
+    games: 5,
+  });
+  // a side with no player names its team, and a side with neither is still to be decided
+  const teams = recentRow({ ...row, player1: null, player2: null, team1: { name: 'Blue' } }, now);
+  assert.equal(teams.label, `${day}, details of Blue vs To be decided`);
+  assert.equal(teams.result, 'Blue 1 – 2 To be decided');
+  assert.equal(recentRow({ ...row, player1_score: 0, player2_score: 0 }, now).result, 'Ann 0 – 0 Bob');
+});
+
+test('a recent row with no result has no result line, and one that names no game count lists three games', () => {
+  const now = DateTime.fromISO('2026-12-18T12:00:00Z').toLocal();
+  const row = { date_time: '2026-12-17T12:00:00Z', player1: { name: 'Ann' }, player2: { name: 'Bob' } };
+  assert.equal(recentRow(row, now).result, null);
+  assert.equal(recentRow({ ...row, player1_score: 2, player2_score: null }, now).result, null);
+  assert.equal(recentRow(row, now).games, 3);
+});
+
+const REPLAYS = [{ game_no: 1, url: 'https://files.example/game1.w3g' }];
+
+test('a game with a stored file gives its file', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 1, REPLAYS), { url: 'https://files.example/game1.w3g', note: null });
+});
+
+test('a game past the games the score adds up to reads "Game not played"', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 3, REPLAYS), { url: null, note: 'Game not played' });
+});
+
+test('a played game with no stored file reads "No replay saved"', () => {
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 0 }, 2, REPLAYS), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile({ player1_score: 2, player2_score: 1 }, 3, REPLAYS), { url: null, note: 'No replay saved' });
+});
+
+test('a row with no scores never calls a game not played', () => {
+  assert.deepEqual(gameFile({}, 3, REPLAYS), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile({ player1_score: 2 }, 3), { url: null, note: 'No replay saved' });
+  assert.deepEqual(gameFile(null, 1, REPLAYS), { url: 'https://files.example/game1.w3g', note: null });
 });

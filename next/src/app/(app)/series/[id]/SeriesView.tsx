@@ -12,6 +12,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { toneClass } from "@/components/ui/tone";
 import { CastChips, type CastSeries } from "@/components/CastChips";
 import { FixtureSeries } from "@/components/FixtureSeries";
+import { GameReplay } from "@/components/GameReplay";
+import { HIDE_RESULTS, useHideResultsSwitch } from "@/components/hide-results";
+import { HideResultsSwitch } from "@/components/HideResultsSwitch";
+import { SealedResult } from "@/components/SealedResult";
 import { HeadToHeadCell } from "@/components/HeadToHeadCell";
 import { PageHeader } from "@/components/PageHeader";
 import { ScheduleDialog, type ScheduleDialogHandle } from "@/components/player/ScheduleDialog";
@@ -22,13 +26,14 @@ import { StatusAlert } from "@/components/StatusAlert";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { moveMessage, moveTargets, replaysNeeded } from "@/helpers/best-of.mjs";
 import { formatDateTime } from "@/helpers/datetime";
-import { eventLabel, MAP_RULES, titleOf } from "@/helpers/event-labels.mjs";
+import { eventLabel, mapRuleTitle } from "@/helpers/event-labels.mjs";
 import { record } from "@/helpers/figures.mjs";
 import { fixtureRosters, modeLabel, pickLabel } from "@/helpers/fixture.mjs";
 import { meetingRecord } from "@/helpers/head-to-head.mjs";
 import { fixedMapOf, rulesOf } from "@/helpers/map-order.mjs";
-import { seriesContext, seriesMapLine, seriesSteps } from "@/helpers/series-actions.mjs";
+import { hidesResultByDefault, seriesContext, seriesMapLine, seriesSteps, shownGameMap } from "@/helpers/series-actions.mjs";
 import { isScored, sideName as nameOfSide } from "@/helpers/stage-view.mjs";
+import { useReplayFiles } from "@/hooks/replay-files";
 import { useAuth, useEventStore, useMapStore, useMatchStore, useSeriesStore, useTeamStore } from "@/stores";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -40,8 +45,8 @@ const wideOnly = "hidden min-[600px]:table-cell";
 const rostersOf = fixtureRosters as unknown as (series: Row[], teams: Row[], eventId: number) => Record<string, Row[]>;
 
 /** One series, whatever event it belongs to: the event it is played in, the two sides
- *  and the score, the rule and the map of every game, who casts it, and for a side or
- *  an admin the report action. A bracket box and the fixture page both open it. */
+ *  and the score (sealed until asked, except for its players), the rule and the map of every game,
+ *  who casts it, and for a side or an admin the report action. A bracket box and the fixture page both open it. */
 export function SeriesView({ id }: { id: string }) {
   const auth = useAuth();
   const eventStore = useEventStore();
@@ -73,6 +78,7 @@ export function SeriesView({ id }: { id: string }) {
   const event: Row | null = series?.match?.season || null;
   const title = event ? eventLabel(event) : "Series";
   const scored = isScored(series);
+  const files = useReplayFiles(Number(id)); // the sealed game buttons read the files on their first click
 
   // One rule per game, so their count is the best-of
   const rules: string[] = rulesOf(series?.rules?.map_rules);
@@ -97,7 +103,8 @@ export function SeriesView({ id }: { id: string }) {
     const game = games.find((row) => row.game_no === index + 1);
     return {
       game_no: index + 1,
-      rule: titleOf(MAP_RULES, rule),
+      rule: mapRuleTitle(rule),
+      ruleKey: rule,
       // a fixed game names its map before it is played; every other rule waits for the veto or the result
       map: mapName(game?.map_id ?? game?.offered_map_id ?? (rule === "fixed" ? fixedMapId : null)) || null,
       winner: game?.winner_side ? sideName(game.winner_side === "A" ? 1 : 2) : null,
@@ -112,6 +119,20 @@ export function SeriesView({ id }: { id: string }) {
   // The stage row names the team entrants and the team behind each side, which the series
   // read does not carry, so the action bar gates on the two together
   const viewer = { id: auth.me?.user?.id ?? null, isAdmin: auth.isAdmin, seats: auth.me?.seats ?? [] };
+
+  // A series with a result opens sealed for a reader with no choice of their own, unless they play in it and know it
+  const hideDefault = hidesResultByDefault(series, viewer.id, stageRow);
+  const [hideResults] = useHideResultsSwitch(hideDefault);
+  // one click shows this series' result for this visit alone; the stored choice stays as it is
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const sealed = scored && hideResults && revealed !== id;
+  // the switch also stands on an unplayed series whose fixture holds a result, since it hides the fixture card
+  const fixturePlayed = fixture.some((row) => isScored(row));
+  // the "Show result" line leaves with its click, so the focus moves onto the card of the series box
+  const boxCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (revealed === id) boxCard.current?.focus();
+  }, [revealed, id]);
   const actionRow = series
     ? {
         ...series,
@@ -125,13 +146,16 @@ export function SeriesView({ id }: { id: string }) {
 
   // A replay moves inside the games the series played, so an unreported series moves none
   const playedGames = scored ? replaysNeeded(series?.player1_score || 0, series?.player2_score || 0) : 0;
-  const hasReplay = (game: number) => replays.some((row) => row.game_no === game);
+  const replayOf = (game: number): Row | undefined => replays.find((row) => row.game_no === game);
+  const hasReplay = (game: number) => !!replayOf(game);
   const canMove = playedGames > 1 && canReport;
+  // Every reader downloads a stored replay; a viewer who may move one sees the column before any is stored
+  const replayColumn = replays.length > 0 || canMove;
 
-  // Only a viewer who may move a replay reads the fixture's replay list
-  const loadReplays = async (matchId: number, seriesId: number) => {
-    const rows: Row[] = await matchStore.getMatchReplays(matchId).catch(() => []);
-    setReplays((rows || []).filter((row: Row) => row.series_id === seriesId));
+  // Every reader reads the replays of a series with a result
+  const loadReplays = async (seriesId: number) => {
+    const rows: Row[] = await seriesStore.seriesReplays(seriesId).catch(() => []);
+    setReplays(rows || []);
   };
 
   // Move one game's replay to another game; the answer is every replay of the series
@@ -187,13 +211,12 @@ export function SeriesView({ id }: { id: string }) {
   }, []);
 
   useEffect(() => {
-    const matchId = series?.match_id;
     const seriesId = series?.id;
-    if (!canMove || !matchId || !seriesId) return;
+    if (!scored || !seriesId) return;
     // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect)
-    queueMicrotask(() => loadReplays(matchId, seriesId));
+    queueMicrotask(() => loadReplays(seriesId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canMove, series]); // load() sets a new series row on every save, so the list is read again
+  }, [series]); // load() sets a new series row on every save, so the list is read again
 
   // The head to head of the two players, for a solo series and a signed-in reader alone.
   // This series is left out of its own line, so a scored one does not count itself.
@@ -211,8 +234,11 @@ export function SeriesView({ id }: { id: string }) {
 
   // A link from one series to the next keeps the page, so the read follows the route
   useEffect(() => {
-    // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect)
-    queueMicrotask(load);
+    // the loader sets state, so it runs just outside the effect body (react-hooks/set-state-in-effect); a new series is sealed again
+    queueMicrotask(() => {
+      setRevealed(null);
+      load();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -231,6 +257,7 @@ export function SeriesView({ id }: { id: string }) {
   };
 
   return (
+    <HIDE_RESULTS.Provider value={sealed}>
     <div className="p-4">
       <StatusAlert modelValue={error} onClose={() => setError(null)} />
       <StatusAlert modelValue={moved} type="success" onClose={() => setMoved(null)} />
@@ -274,17 +301,30 @@ export function SeriesView({ id }: { id: string }) {
           </PageHeader>
 
           <div className="grid gap-6 min-[960px]:grid-cols-12">
-            <Card className="card gap-0 self-start py-0 min-[960px]:col-span-7">
+            <Card ref={boxCard} tabIndex={revealed === id ? -1 : undefined} className="card gap-0 self-start py-0 min-[960px]:col-span-7">
               <CardHeader className="p-4">
                 <CardTitle className="flex flex-wrap items-center gap-3">
                   <span>{bestOfLine}</span>
                   {stageRow ? <Badge className={toneClass(null)}>{mode}</Badge> : null}
                   {stageRow ? <Badge variant="outline">{pick}</Badge> : null}
+                  {scored || fixturePlayed ? (
+                    <span className="ml-auto font-sans">
+                      {/* a turn of the switch replaces this visit's one shown result */}
+                      <HideResultsSwitch byDefault={hideDefault} onChange={() => setRevealed(null)} />
+                    </span>
+                  ) : null}
                 </CardTitle>
               </CardHeader>
               <div className="p-3">
-                <SeriesBox readonly series={box as Row} rosters={rosters} />
+                <SeriesBox readonly named series={box as Row} rosters={rosters} />
               </div>
+              {sealed ? (
+                <SealedResult
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3"
+                  reveal={`Show result of ${sideName(1)} vs ${sideName(2)}`}
+                  onShow={() => setRevealed(id)}
+                />
+              ) : null}
               <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
                 <CastChips series={series as CastSeries} />
                 <span className="flex-1" />
@@ -307,8 +347,8 @@ export function SeriesView({ id }: { id: string }) {
                     <TableHead style={{ width: "56px" }}>Game</TableHead>
                     <TableHead className={wideOnly}>Rule</TableHead>
                     <TableHead>Map</TableHead>
-                    <TableHead>Winner</TableHead>
-                    {canMove ? <TableHead className="text-right">Replay</TableHead> : null}
+                    {sealed ? null : <TableHead>Winner</TableHead>}
+                    {sealed || replayColumn ? <TableHead className="text-right">Replay</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -319,46 +359,67 @@ export function SeriesView({ id }: { id: string }) {
                         <div className={`${phoneOnly} text-xs whitespace-nowrap text-muted-foreground`}>{row.rule}</div>
                       </TableCell>
                       <TableCell className={wideOnly}>{row.rule}</TableCell>
-                      <TableCell>{row.map ?? "—"}</TableCell>
-                      <TableCell>
-                        {/* The winner wears the win mark, never coloured text */}
-                        {row.winner ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <i className="h-[1em] w-[3px] rounded-[2px] bg-win" />
-                            {row.winner}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                      {/* A file uploaded to the wrong game moves to another game the series played */}
-                      {canMove ? (
+                      {/* while sealed a fixed game names its round's map, never the reported one, so played and unplayed read alike */}
+                      <TableCell>{shownGameMap(row.ruleKey, sealed ? mapName(fixedMapId) : row.map, sealed) ?? "—"}</TableCell>
+                      {sealed ? null : (
+                        <TableCell>
+                          {/* The winner wears the win mark, never coloured text */}
+                          {row.winner ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <i className="h-[1em] w-[3px] rounded-[2px] bg-win" />
+                              {row.winner}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                      )}
+                      {/* Hidden results seal every game alike, since which games hold a file tells the score */}
+                      {sealed ? (
                         <TableCell className="text-right">
-                          {hasReplay(row.game_no) ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Move the replay of game ${row.game_no}`} aria-busy={moving === row.game_no} disabled={moving !== null} />}>
-                                <Icon name={moving === row.game_no ? "mdi-loading mdi-spin" : "mdi-file-move-outline"} />
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                {moveTargets(playedGames, row.game_no).map((to: number) => (
-                                  <DropdownMenuItem key={to} onClick={() => moveReplay(row.game_no, to)}>
-                                    Move to game {to}
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
+                          <GameReplay row={series} game={row.game_no} files={files} />
+                        </TableCell>
+                      ) : null}
+                      {/* A stored file downloads; a file uploaded to the wrong game moves to another game the series played */}
+                      {!sealed && replayColumn ? (
+                        <TableCell className="text-right">
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {hasReplay(row.game_no) ? (
+                              <Button variant="ghost" size="icon-sm" nativeButton={false} render={<a href={replayOf(row.game_no)!.url} download />} aria-label={`Download the replay of game ${row.game_no}`}>
+                                <Icon name="mdi-download" />
+                              </Button>
+                            ) : null}
+                            {canMove && hasReplay(row.game_no) ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Move the replay of game ${row.game_no}`} aria-busy={moving === row.game_no} disabled={moving !== null} />}>
+                                  <Icon name={moving === row.game_no ? "mdi-loading mdi-spin" : "mdi-file-move-outline"} />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  {moveTargets(playedGames, row.game_no).map((to: number) => (
+                                    <DropdownMenuItem key={to} onClick={() => moveReplay(row.game_no, to)}>
+                                      Move to game {to}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : null}
+                          </span>
                         </TableCell>
                       ) : null}
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
+              {sealed && files.failed ? <p className="px-3 py-2 text-xs text-muted-foreground">Replays could not be loaded.</p> : null}
             </Card>
           </div>
 
-          {/* The whole fixture, so a reader reads the five series from any one of them */}
-          {fixture.length > 1 ? <FixtureSeries className="mt-4" series={fixture} rosters={rosters} currentId={series.id} /> : null}
+          {/* The whole fixture, so a reader reads the five series from any one of them; it follows the standing choice, never this visit's one shown result */}
+          {fixture.length > 1 ? (
+            <HIDE_RESULTS.Provider value={hideResults}>
+              <FixtureSeries className="mt-4" series={fixture} rosters={rosters} currentId={series.id} />
+            </HIDE_RESULTS.Provider>
+          ) : null}
 
           {/* An admin scores a series nobody played: the side that takes it, then the kind */}
           <Dialog open={awardOpen} onOpenChange={setAwardOpen}>
@@ -399,6 +460,7 @@ export function SeriesView({ id }: { id: string }) {
         </>
       ) : null}
     </div>
+    </HIDE_RESULTS.Provider>
   );
 }
 

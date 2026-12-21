@@ -1,16 +1,20 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { DateTime } from "luxon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Icon } from "@/components/ui/Icon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GameReplay } from "@/components/GameReplay";
+import { SealedResult } from "@/components/SealedResult";
+import { useHideResultsSwitch } from "@/components/hide-results";
 import { PlayerName } from "@/components/PlayerName";
 import { TeamName } from "@/components/TeamName";
 import { HomePanel, Quiet, ROW, SkeletonRows } from "@/components/home/HomePanel";
 import { PLATFORM_ICONS, onNow, platformOf } from "@/helpers/casts.mjs";
-import { captainRow, playedDay, rowContext, seriesGroups, seriesWhen } from "@/helpers/home-hub.mjs";
-import { gmt } from "@/helpers/timezone.mjs";
+import { captainRow, recentGroups, recentRow, rowContext, seriesGroups, seriesWhen, seriesZone } from "@/helpers/home-hub.mjs";
+import { useReplayFiles } from "@/hooks/replay-files";
 import { cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,7 +26,7 @@ const LABEL = "mt-3 block text-xs font-medium text-muted-foreground first:mt-0";
 const TICK = 60 * 1000;
 
 /** The two sides of a home series row: the players, the teams that field them, or "To be decided". */
-export function Versus({ row }: { row: Row }) {
+export function Versus({ row, className }: { row: Row; className?: string }) {
   const side = (index: 1 | 2) => {
     const player = row[`player${index}`];
     const team = row[`team${index}`];
@@ -32,7 +36,7 @@ export function Versus({ row }: { row: Row }) {
     return <span className="text-muted-foreground">To be decided</span>;
   };
   return (
-    <div className="mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 min-[600px]:flex min-[600px]:flex-wrap min-[600px]:gap-x-2.5">
+    <div className={cn("mt-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-0.5 min-[600px]:flex min-[600px]:flex-wrap min-[600px]:gap-x-2.5", className)}>
       <span className="col-start-2 min-w-0">{side(1)}</span>
       <span className="col-start-1 text-xs text-muted-foreground">vs</span>
       <span className="col-start-2 min-w-0">{side(2)}</span>
@@ -60,58 +64,182 @@ function CastChip({ row, vod = false, className }: { row: Row; vod?: boolean; cl
     >
       {vod ? <Icon name="mdi-play" /> : null}
       <Icon name={castIcon(row.cast.url)} />
-      {row.cast.name}
+      {/* a chip squeezed by its row truncates the name, and the title carries it whole */}
+      <span className="truncate" title={row.cast.name}>
+        {row.cast.name}
+      </span>
       {live ? " · on now" : null}
     </Badge>
   );
 }
 
-/** One series still to play: its time, its caster, where it sits, its teams and its two sides. */
-function SeriesRow({ row }: { row: Row }) {
+/** Where a series sits and, for a fixture, its two teams: the second line of a home series row. */
+function RowContext({ row }: { row: Row }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <span>{rowContext(row)}</span>
+      {row.team1 && row.team2 ? (
+        <span className="flex min-w-0 items-center gap-2">
+          <TeamName team={row.team1} />
+          <span>vs</span>
+          <TeamName team={row.team2} />
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** The zone a series time reads in, set quietly right after the time; nothing for a row with no time. */
+export function Zone({ row }: { row: Row }) {
+  const zone = seriesZone(row);
+  return zone ? <span className="tnum text-xs text-muted-foreground">{zone}</span> : null;
+}
+
+/** One series: its time and its zone and its caster, where it sits and its teams, then its two sides; Home's row unless a caller passes its own time and chip. */
+export function SeriesRow({
+  row,
+  when = seriesWhen(row),
+  chip = row.cast ? <CastChip row={row} /> : null,
+}: {
+  row: Row;
+  when?: string;
+  chip?: React.ReactNode;
+}) {
   return (
     <div className={ROW}>
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
-          {seriesWhen(row)}
+          {when}
         </Link>
-        {row.cast ? <CastChip row={row} /> : null}
+        <Zone row={row} />
+        {chip}
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span>{rowContext(row)}</span>
-        {row.team1 && row.team2 ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <TeamName team={row.team1} />
-            <span>vs</span>
-            <TeamName team={row.team2} />
+      <RowContext row={row} />
+      <Versus row={row} />
+    </div>
+  );
+}
+
+/** One recent series as one line that drops down: the day and the two sides, a mark that it has replays, and the
+ *  VOD; the open part holds where it sits, its sealed result, one button per game and its page. Nothing is stored. */
+function RecentRow({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false);
+  const files = useReplayFiles(row.id);
+  const panelId = useId();
+  const warnId = useId();
+  // the series page hides by default, so only a reader who chose to show results is warned that it shows one
+  const [hideResults] = useHideResultsSwitch(true);
+  const firstGame = useRef<HTMLButtonElement>(null);
+  // the replay mark opened the row, so the first game takes the focus once it is drawn
+  const toGames = useRef(false);
+  useEffect(() => {
+    if (!open || !toGames.current) return;
+    toGames.current = false;
+    firstGame.current?.focus();
+  }, [open]);
+  const showGames = () => {
+    if (open) {
+      firstGame.current?.focus();
+      return;
+    }
+    toGames.current = true;
+    setOpen(true);
+  };
+  const { day, label, reveal, result, games } = recentRow(row);
+  return (
+    <Collapsible className={ROW} open={open} onOpenChange={setOpen}>
+      {/* a phone puts the sides on a line of their own; the caster's name gives way first on the day's line */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <CollapsibleTrigger
+          aria-controls={panelId}
+          aria-label={label}
+          className="flex min-h-8 shrink-0 items-center gap-1 rounded-sm pr-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Icon name={open ? "mdi-chevron-down" : "mdi-chevron-right"} className="w-4 shrink-0 text-center text-muted-foreground" />
+          <span className="tnum font-bold">{day}</span>
+        </CollapsibleTrigger>
+        <div className="order-last min-w-0 basis-full min-[600px]:order-none min-[600px]:flex-1">
+          <Versus row={row} className="mt-0" />
+        </div>
+        {row.replays || row.cast ? (
+          <span className="flex min-w-0 flex-1 items-center justify-end gap-2 min-[600px]:flex-initial">
+            {row.replays ? (
+              <Tooltip>
+                <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label="Replays" aria-controls={panelId} onClick={showGames} />}>
+                  <Icon name="mdi-download" />
+                </TooltipTrigger>
+                <TooltipContent>Replays</TooltipContent>
+              </Tooltip>
+            ) : null}
+            {row.cast ? <CastChip row={row} vod className="min-w-0 shrink" /> : null}
           </span>
         ) : null}
       </div>
-      <Versus row={row} />
-    </div>
+      {/* the panel stays in the page so the toggle always names it; its parts are drawn only while it is open */}
+      <CollapsibleContent id={panelId} keepMounted className="pl-5">
+        {open ? (
+          <div className="mt-1 flex flex-col gap-1.5">
+            <RowContext row={row} />
+            {result ? <SealedResult reveal={reveal} result={result} /> : null}
+            {row.replays ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="text-muted-foreground">Replays</span>
+                {Array.from({ length: games }, (_, index) => (
+                  <GameReplay key={index} row={row} game={index + 1} files={files} buttonRef={index ? undefined : firstGame} />
+                ))}
+                {files.failed ? <span className="text-xs text-muted-foreground">Could not be loaded.</span> : null}
+              </div>
+            ) : null}
+            {/* the series page hides the result too while the reader's switch is on, so only an open page gets the warning */}
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <Link href={`/series/${row.id}`} aria-describedby={hideResults ? undefined : warnId}>
+                Open series
+              </Link>
+              {hideResults ? null : (
+                <span className="text-xs text-muted-foreground">
+                  <span aria-hidden="true">· </span>
+                  <span id={warnId}>shows the result</span>
+                </span>
+              )}
+            </div>
+          </div>
+        ) : null}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
-/** One recorded series: the day it was played, its two sides and its VOD, and never its result. */
-function VodRow({ row }: { row: Row }) {
+/** The newest played series, then the newest recordings they do not hold; a row shows its result only once it is opened. */
+export function RecentSeries({ rows, vods, loading, order }: { rows: Row[]; vods: Row[]; loading: boolean; order: number }) {
+  const groups = recentGroups(rows, vods);
+  // a label parts two groups, so one group alone wears none
+  const labelled = groups.completed.length > 0 && groups.vods.length > 0;
+  if (!loading && !groups.completed.length && !groups.vods.length) return null;
   return (
-    <div className={ROW}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/series/${row.id}`} className="tnum font-bold text-inherit no-underline hover:underline">
-          {playedDay(row)}
-        </Link>
-        <CastChip row={row} vod className="ml-auto" />
-      </div>
-      <Versus row={row} />
-    </div>
+    <HomePanel icon="mdi-flag-checkered" title="GNL Recent Series" order={order} fold="home:recent">
+      {loading ? (
+        <SkeletonRows rows={3} />
+      ) : (
+        <>
+          {labelled ? <span className={LABEL}>Completed</span> : null}
+          {groups.completed.map((row) => (
+            <RecentRow key={row.id} row={row} />
+          ))}
+          {labelled ? <span className={LABEL}>Recent VODs</span> : null}
+          {groups.vods.map((row) => (
+            <RecentRow key={row.id} row={row} />
+          ))}
+        </>
+      )}
+    </HomePanel>
   );
 }
 
-/** The next series of the whole app, the cast ones first, then the newest recordings; for a captain, first the
- *  fixtures of other events he still has to draft; the current season's fixtures sit on their rounds in My Season. */
+/** The next GNL series, the cast ones first; for a captain, first the fixtures of other events
+ *  they still have to draft; the current season's fixtures sit on their rounds in My Season. */
 export function NextMatches({
   rows,
   casts,
-  vods,
   fixtures,
   loading,
   failed,
@@ -119,21 +247,25 @@ export function NextMatches({
 }: {
   rows: Row[];
   casts: Row[];
-  vods: Row[];
   fixtures: Row[];
   loading: boolean;
   failed?: boolean;
   order: number;
 }) {
-  const groups = seriesGroups(rows, casts, vods);
-  // the rows that print a time; a recording prints its day
+  const groups = seriesGroups(rows, casts);
   const timed = groups.casts.length + groups.next.length;
   return (
     <HomePanel
       icon="mdi-clock-outline"
       title="GNL Upcoming Series"
       order={order}
-      action={loading ? null : <Link href="/upcoming" className="text-on-banner underline">All upcoming</Link>}
+      fold="home:upcoming"
+      action={loading ? null : (
+          // a narrow phone shortens the link, so the title, its fold chevron and the link share one line
+          <Link href="/upcoming" aria-label="All upcoming" className="text-on-banner underline">
+            All<span className="max-[419px]:hidden"> upcoming</span>
+          </Link>
+        )}
     >
       {loading ? (
         <SkeletonRows rows={3} />
@@ -172,16 +304,11 @@ export function NextMatches({
           {groups.next.map((row) => (
             <SeriesRow key={row.id} row={row} />
           ))}
-          {groups.vods.length ? <span className={LABEL}>Recent VODs</span> : null}
-          {groups.vods.map((row) => (
-            <VodRow key={row.id} row={row} />
-          ))}
-          {timed || groups.vods.length || fixtures.length ? null : failed ? (
+          {timed || fixtures.length ? null : failed ? (
             <Quiet>Could not be loaded.</Quiet>
           ) : (
             <p className="text-sm">No series is booked. A booked time shows here as soon as two players agree one.</p>
           )}
-          {timed ? <Quiet>Times in your zone, {gmt(DateTime.local().offset)}</Quiet> : null}
         </>
       )}
     </HomePanel>

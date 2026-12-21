@@ -185,3 +185,14 @@ export const waitingLines = (seasons = [], playerId = null) =>
       text: [seriesContext(null, { event: season, round: card.playday }), `Check in for ${card.label}`].join(' - '),
     }];
   }));
+
+/** What a round card says of the profile's player in one series: that they host and ban first, and the map they
+ *  pick after a loss. Their own page says "You"; any other reader reads their name.
+ *  @param {any} series @param {any} player the profile's player @param {boolean} own the reader is that player */
+export const playerDuties = (series, player, own) => {
+  const pick = series?.player1_id === player?.id ? series?.player1_pick_map : series?.player2_pick_map;
+  return {
+    host: series?.host_player_id === player?.id ? (own ? 'You host and ban first' : `${player.name} hosts and bans first`) : null,
+    pick: pick ? (own ? `Your pick: ${pick}` : `${player.name}'s pick: ${pick}`) : null,
+  };
+};

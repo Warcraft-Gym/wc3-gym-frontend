@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { backendUrl, fetchWrapper } from "@/helpers";
+import { wrote } from "./series";
 
 const store = {
   async fetchMatchDetails(matchId: number) {
@@ -11,6 +12,7 @@ const store = {
   },
   // Moves one game's replay; a target that holds a replay swaps; answers every replay of the series
   async moveSeriesReplay(seriesId: number, gameNo: number, toGame: number) {
+    wrote();
     return await fetchWrapper.put(`${backendUrl}/player-series/${seriesId}/replays/${gameNo}/move/${toGame}`);
   },
   async updateMatch(match: any) {

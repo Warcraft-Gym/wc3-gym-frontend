@@ -4,7 +4,7 @@ title: The backend contract, as consumed here
 description: What this app relies on from the wc3-gym-backend API, named by route and field, and where those reliances live in the code.
 resource: ../../../next/src/stores
 tags: [stores]
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-27T15:30:00Z }
 sources:
   - id: stores
     resource: ../../../next/src/stores
@@ -57,7 +57,7 @@ A user row carries `tags`: a list of `{id, tag, verified, active, source, first_
 | no store: called from a view or a component | `/series/{id}/games`, `/cup-series/{id}`, `/cup-series/{id}/games`, `/cup-series/{id}/report`, `/cup-series/{id}/veto`, `/cup-series/{id}/result`, `/player-series`, `/player-series/{id}`, `/player-series/{id}/veto`, `/player-series/{id}/replays/{game}/upload-url`, `/player-series/{id}/free-time` |
 | `availability` | `/player-availability`, `/player-blocks...`, `/events/{event_id}/teams/{team_id}/availability` |
 | `map` | `/maps?limit=500`, `/maps/{id}`, `/maps/ladder-import`, `/maps/sources`, `/maps/sources/{key}`, `/maps/{id}/image` |
-| `config` | `/config/settings`, `/config/settings/{key}`, `/config/w3c`, `/config/admins`, `/organizers...`, `/organizers/requests...`, `/config/discord-role-bindings...`, `/config/discord-hidden-roles`, `/config/discord-roles`, `/config/discord-roles/sync`, `/config/discord-guild-roles`, `/config/discord-role-groups`, `/config/koth/nightbot-token` |
+| `config` | `/config/settings`, `/config/settings/{key}`, `/config/w3c`, `/config/admins`, `/organizers...`, `/organizers/requests...`, `/config/discord-role-bindings...`, `/config/discord-roles?season_id=`, `/config/discord-roles/sync`, `/config/discord-guild-roles`, `/config/koth/nightbot-token` |
 | `fantasy` | `/fantasy/teams...`, `/fantasy/bets...`, `/events/{event_id}/fantasy/tiers`, `/events/{event_id}/fantasy/teams/{team_id}/breakdown`, `/fantasy-team`, `/fantasy-bet` |
 | `ladder` | `/events/{id}/ladder`, `/events/{id}/ladder-sync`, `/users/{id}/ladder` |
 | `player_career_stats` | `/stats/career`, `/stats/career/{id}` |

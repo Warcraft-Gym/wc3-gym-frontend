@@ -4,7 +4,7 @@ title: Site admin
 description: The settings, the Discord role bindings, the admin list, the map catalogue and the user guide.
 resource: ../../../next/src/app/(app)/config/ConfigView.tsx
 tags: [pages]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-27T15:30:00Z }
 sources:
   - id: config
     resource: ../../../next/src/app/(app)/config/ConfigView.tsx
@@ -40,7 +40,7 @@ sources:
 
 **Settings (`/config`).** One form over the settings the backend stores, in groups: the W3Champions season and API URL; the current GNL season; whether fantasy team creation is enabled; the fantasy bet points (fixed or a minimum and a maximum); the Discord invite URL and the bot's channel ids (results, content); the cup announcement channel id and the announcement role id, which members take on Home; and the KOTH Nightbot token, which the server makes: with no token the section says so and offers "Generate token"; with one it shows the token hidden as text, never as a field, copied with one button and replaced with another. Under it the chat command block says what players type, `!kothsignup` then a battle tag and an optional race, and how to install it: copy the message, add the custom command `!kothsignup` with it in the Nightbot dashboard or edit the one already there, and paste the new message into that command after a new token, never into chat, because the message holds the token. The message box masks the token until the eye shows it, and "Copy message" copies it with the real token. Save writes the changed settings.
 
-**Discord roles (`/config/discord-roles`).** One card per role of the Discord server, in three columns: managed, where the sync grants and removes the role; ignored, bound but applied by hand; and not bound. A card moves by drag, by double click or by its buttons, and a binding names the group it points at: a season's players, a team's roster, a captains group and so on, counted over the current season, one season or every season. A role that sits above the bot's own role is locked. Roles that do not matter are hidden under the last column. A table view lists the same roles in rows. "Sync all" applies every managed binding; the report under it lists the accounts whose Discord roles differ from the database, with a sync per account and per role.
+**Discord roles (`/config/discord-roles`).** One season's role rules, read from `GET /config/discord-roles?season_id=`. The season picker opens on the season automatic sync follows, else the current GNL season. The rules come in three sections: the season role, one row per team of the season, and the fantasy league. A row shows its Discord role or "Pick a role", and chips for who gets the role, who loses it and who can't be reached, or "In sync". A row opens a dialog: the role picker, which lists the roles the bot can manage and marks a role another rule of the season uses, with "No role" to take the rule away; the lists of who gets the role, who loses it and why, who can't be reached and why, and how many have it already; and "Sync this rule". "Sync all" opens the season's overview, a table of each rule's gets and loses with the totals, and "Apply" sends one sync per rule with a change, showing which rule it is on, then the changes made and any Discord refused. The automatic sync switch writes the `discord_role_sync_season` setting: on for the open season, which turns it off for any other, or off. Without a bot token the page says Discord is not connected and the sync buttons are off. The page works on a phone: the rows wrap and the dialogs fill the screen.
 
 **Access (`/config/access`).** The gym admins: the player, when granted, and the source, app or environment. "Add admin" takes a player from the list or a Discord id. An app-granted admin can be removed; an admin cannot remove their own row. Under the admins, "Event Organizers": the requests members sent, each with its note and whether the account has a player profile, answered with "Approve" (`POST /organizers/requests/{discord_id}/approve`) or "Decline"; then every organizer with the date of the grant and the count of cups they run, and "Revoke" (`DELETE /organizers/{discord_id}`). "Add organizer" takes a player through `OrganizerPicker`, which searches the player base by name or Discord tag (`GET /organizers/candidates?q=`, ten at most, past the accounts holding a grant), and writes `POST /organizers`.
 
@@ -54,12 +54,11 @@ sources:
 |---|---|
 | `config.updateSettings` | `PUT /config/settings` |
 | `config.generateKothNightbotToken` | `POST /config/koth/nightbot-token` |
-| `config.syncDiscordRoles` | `POST /config/discord-roles/sync`, with `user_ids` or `role_ids` to narrow it |
-| `config.createDiscordRoleBinding` | `POST /config/discord-role-bindings` |
-| `config.updateDiscordRoleBinding` | `PUT /config/discord-role-bindings/{id}` |
+| `config.syncDiscordSeasonRoles` | `POST /config/discord-roles/sync` with `season_id`, and `binding_ids` for one rule |
+| `config.setDiscordSyncSeason` | `PUT /config/settings` with `discord_role_sync_season`, a season id or empty for off |
+| `config.createDiscordRoleBinding` | `POST /config/discord-role-bindings` with `kind`, `season_id`, `team_id` and `discord_role` |
+| `config.updateDiscordRoleBinding` | `PUT /config/discord-role-bindings/{id}` with `discord_role` |
 | `config.deleteDiscordRoleBinding` | `DELETE /config/discord-role-bindings/{id}` |
-| `config.hideDiscordRole` | `POST /config/discord-hidden-roles` |
-| `config.unhideDiscordRole` | `DELETE /config/discord-hidden-roles/{role}` |
 | `config.addAdmin` | `POST /config/admins` |
 | `config.removeAdmin` | `DELETE /config/admins/{discord_id}` |
 | `config.fetchOrganizers` | `GET /organizers` |

@@ -2,10 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   autoCaption,
+  filterMembers,
+  memberFilters,
   openingSeason,
   removeReason,
+  roleChoices,
   rolesInUse,
   ruleChanges,
+  ruleMembers,
   ruleSections,
   ruleStatus,
   seasonTotals,
@@ -13,14 +17,14 @@ import {
 } from './discord-roles.mjs';
 
 const person = (name, extra = {}) => ({ user_id: 1, discord_id: '1', name, ...extra });
-const rule = (fields) => ({ kind: 'team', team_id: 1, label: 'Alpha', binding_id: 1, discord_role: 'r', add: [], remove: [], skipped: [], unchanged: 0, ...fields });
+const rule = (fields) => ({ kind: 'team', team_id: 1, label: 'Alpha', binding_id: 1, discord_role: 'r', add: [], remove: [], skipped: [], keep: [], ...fields });
 
 test('a rule with a role shows what a sync changes, or that it is in sync, and who it cannot reach', () => {
   assert.deepEqual(ruleStatus(rule({ add: [person('A'), person('B')], remove: [person('C')] })), [
     { tone: 'success', text: '+2 get it' },
     { tone: 'error', text: '−1 loses it' },
   ]);
-  assert.deepEqual(ruleStatus(rule({ unchanged: 4, skipped: [person('D')] })), [
+  assert.deepEqual(ruleStatus(rule({ keep: [person('K')], skipped: [person('D')] })), [
     { tone: null, text: 'In sync' },
     { tone: 'warning', text: '1 can’t be reached' },
   ]);
@@ -37,7 +41,7 @@ test('a rule with no role says how many would get it, reachable or not', () => {
 test('the season totals count only the rules with a role, and Sync all sends only those with a change', () => {
   const rules = [
     rule({ binding_id: 1, add: [person('A')], skipped: [person('S')] }),
-    rule({ binding_id: 2, unchanged: 3 }),
+    rule({ binding_id: 2, keep: [person('K')] }),
     rule({ binding_id: 3, remove: [person('B'), person('C')] }),
     rule({ binding_id: null, discord_role: null, add: [person('X'), person('Y')] }),
   ];
@@ -92,4 +96,65 @@ test('the page opens on the automatic season, else the current one, else the fir
 
 test('a role another rule of the season uses is named, so the picker can mark it', () => {
   assert.deepEqual(rolesInUse([rule({ discord_role: 'a', label: 'Alpha' }), rule({ discord_role: null, label: 'Beta' })]), { a: 'Alpha' });
+});
+
+test('a rule lists everyone it concerns once, by name, with their status and why', () => {
+  const rows = ruleMembers(
+    rule({
+      add: [person('Mossy')],
+      remove: [person('Velvet'), person('lurker', { user_id: null, discord_id: '77' })],
+      keep: [person('Ash')],
+      skipped: [person('Shade', { reason: 'no_discord' })],
+    }),
+    'Season 6',
+  );
+  assert.deepEqual(
+    rows.map((row) => [row.account.name, row.label, row.why]),
+    [
+      ['Ash', 'Has it', ''],
+      ['lurker', 'Loses it', 'In Discord, not in the app'],
+      ['Mossy', 'Gets it', ''],
+      ['Shade', 'Can’t be reached', 'No Discord account linked'],
+      ['Velvet', 'Loses it', 'Doesn’t earn it in Season 6'],
+    ],
+  );
+  // a rule with no role lists who would get it, in no colour
+  assert.deepEqual(
+    ruleMembers(rule({ discord_role: null, add: [person('A')] }), 'Season 6').map((row) => [row.label, row.tone]),
+    [['Would get it', null]],
+  );
+});
+
+test('the filter chips count each status that has someone, and the search reads the name or the Discord id', () => {
+  const rows = ruleMembers(rule({ add: [person('Mossy', { discord_id: '501' })], keep: [person('Ash'), person('Ashen')] }), 'Season 6');
+  assert.deepEqual(memberFilters(rows), [
+    { status: 'all', label: 'Everyone', count: 3 },
+    { status: 'add', label: 'Gets it', count: 1 },
+    { status: 'keep', label: 'Has it', count: 2 },
+  ]);
+  assert.deepEqual(filterMembers(rows, ' ASH', 'all').map((row) => row.account.name), ['Ash', 'Ashen']);
+  assert.deepEqual(filterMembers(rows, '501', 'all').map((row) => row.account.name), ['Mossy']);
+  assert.deepEqual(filterMembers(rows, '', 'add').map((row) => row.account.name), ['Mossy']);
+  assert.deepEqual(filterMembers(rows, 'ash', 'add'), []);
+});
+
+test('the role picker lists the roles the bot can manage, its own role always, and marks a role in use', () => {
+  const roles = [
+    { id: 'top', name: 'Above', manageable: false },
+    { id: 'a', name: 'Team A', color: '#123456', manageable: true },
+    { id: 'b', name: 'Team B', manageable: true },
+  ];
+  assert.deepEqual(roleChoices(roles, rule({ discord_role: null }), { b: 'Beta' }), [
+    { value: 'a', title: 'Team A', color: '#123456', takenBy: undefined, disabled: false },
+    { value: 'b', title: 'Team B', color: null, takenBy: 'Beta', disabled: true },
+  ]);
+  const own = roleChoices(roles, rule({ discord_role: 'top' }), { top: 'Alpha' });
+  assert.deepEqual(own.map((choice) => [choice.value, choice.disabled]), [
+    ['', false],
+    ['top', false],
+    ['a', false],
+    ['b', false],
+  ]);
+  // a role the server no longer names stays the rule's, so the row never reads as having none
+  assert.deepEqual(roleChoices(roles, rule({ discord_role: 'gone' }), {}).at(-1), { value: 'gone', title: 'Unknown role', color: null, takenBy: undefined, disabled: false });
 });

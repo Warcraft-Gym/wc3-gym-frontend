@@ -4,7 +4,7 @@
 /** @typedef {{ user_id: number | null, discord_id: string, name: string, reason?: string | null }} RoleAccount */
 /** @typedef {{ kind: string, team_id: number | null, label: string, binding_id: number | null,
  *    discord_role: string | null, add: RoleAccount[], remove: RoleAccount[], skipped: RoleAccount[],
- *    unchanged: number }} SeasonRule */
+ *    keep: RoleAccount[] }} SeasonRule */
 
 const SECTIONS = [
   { kind: 'gnl_participant', title: 'Season role', hint: 'One role for everyone on a team this season, captains included.' },
@@ -85,3 +85,52 @@ export const openingSeason = (autoSeasonId, currentSeasonId, seasons) => {
  *  @param {SeasonRule[]} rules */
 export const rolesInUse = (rules) =>
   Object.fromEntries(rules.filter((rule) => rule.discord_role).map((rule) => [rule.discord_role, rule.label]));
+
+/** Everyone a rule concerns, one row each and by name: who gets the role, loses it, has it already or
+ *  can't be reached, with why. A rule with no role lists who would get it.
+ *  @param {SeasonRule} rule @param {string} seasonName */
+export const ruleMembers = (rule, seasonName) => {
+  const bound = !!rule.discord_role;
+  const rows = [
+    ...rule.add.map((account) => ({ account, status: 'add', label: bound ? 'Gets it' : 'Would get it', tone: bound ? 'success' : null, why: '' })),
+    ...rule.remove.map((account) => ({ account, status: 'remove', label: 'Loses it', tone: 'error', why: removeReason(account, seasonName) })),
+    ...rule.keep.map((account) => ({ account, status: 'keep', label: 'Has it', tone: null, why: '' })),
+    ...rule.skipped.map((account) => ({ account, status: 'skipped', label: 'Can’t be reached', tone: 'warning', why: skipReason(account) })),
+  ];
+  return rows.sort((a, b) => a.account.name.localeCompare(b.account.name));
+};
+
+/** The filter chips over a rule's people: everyone, then each status that has someone, with its count.
+ *  @param {ReturnType<typeof ruleMembers>} rows */
+export const memberFilters = (rows) => {
+  const counts = new Map();
+  for (const row of rows) counts.set(row.status, { label: row.label, count: (counts.get(row.status)?.count ?? 0) + 1 });
+  return [{ status: 'all', label: 'Everyone', count: rows.length }, ...['add', 'remove', 'keep', 'skipped'].filter((status) => counts.has(status)).map((status) => ({ status, ...counts.get(status) }))];
+};
+
+/** The rows whose name or Discord id holds the search text, in the picked status.
+ *  @param {ReturnType<typeof ruleMembers>} rows @param {string} text @param {string} status */
+export const filterMembers = (rows, text, status) => {
+  const wanted = text.trim().toLowerCase();
+  return rows.filter(
+    (row) => (status === 'all' || row.status === status) && (!wanted || row.account.name.toLowerCase().includes(wanted) || row.account.discord_id.includes(wanted)),
+  );
+};
+
+/** The role picker of one rule: the roles the bot can manage, in Discord's order, and the rule's own
+ *  role even when it can't, or when the server no longer names it; a role another rule of the season
+ *  uses shows and can't be picked. A rule with a role starts with "No role", which takes the rule away.
+ *  @param {{ id: string, name: string, color?: string | null, manageable: boolean }[]} guildRoles
+ *  @param {SeasonRule} rule @param {Record<string, string>} inUse */
+export const roleChoices = (guildRoles, rule, inUse) => [
+  ...(rule.discord_role ? [{ value: '', title: 'No role (rule off)', color: null, takenBy: undefined, disabled: false }] : []),
+  ...guildRoles
+    .filter((role) => role.manageable || role.id === rule.discord_role)
+    .map((role) => {
+      const takenBy = role.id !== rule.discord_role ? inUse[role.id] : undefined;
+      return { value: role.id, title: role.name, color: role.color ?? null, takenBy, disabled: !!takenBy };
+    }),
+  ...(rule.discord_role && !guildRoles.some((role) => role.id === rule.discord_role)
+    ? [{ value: rule.discord_role, title: 'Unknown role', color: null, takenBy: undefined, disabled: false }]
+    : []),
+];

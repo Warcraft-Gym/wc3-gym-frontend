@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-27
+
+* **Update**: the [Discord roles page](pages/site-admin.md) shows one season's role rules: the season role, a role per team and the fantasy league. A rule opens to who gets the role, who loses it and who can't be reached; "Sync all" shows the season's total before "Apply"; the automatic sync switch follows one season. The drag columns, the scopes and the hidden roles are gone.
+
 ## 2026-12-19
 
 * **Fix**: on the [series page](pages/fixtures-and-series.md) the fixture card follows the reader's standing "Hide results" choice, so "Show result" or an unplayed series no longer shows the other series' results; while hidden, a fixed game names its round's map and a failed replay read says so.

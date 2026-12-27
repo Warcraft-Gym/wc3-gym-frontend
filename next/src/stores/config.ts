@@ -18,12 +18,17 @@ const store = {
   async fetchKothNightbotToken() {
     return await fetchWrapper.get(`${backendUrl}/config/koth/nightbot-token`);
   },
-  async fetchDiscordRoleReport() {
-    return await fetchWrapper.get(`${backendUrl}/config/discord-roles`);
+  // Every rule a season can have, and who a sync of each gives the role, takes it from or cannot reach
+  async fetchDiscordSeasonRoles(seasonId: number) {
+    return await fetchWrapper.get(`${backendUrl}/config/discord-roles?season_id=${seasonId}`);
   },
-  // An empty body syncs every account the report flags; user_ids or role_ids narrow it
-  async syncDiscordRoles(body: any = {}) {
-    return await fetchWrapper.post(`${backendUrl}/config/discord-roles/sync`, body);
+  // Without bindingIds every rule of the season that has a role
+  async syncDiscordSeasonRoles(seasonId: number, bindingIds?: number[]) {
+    return await fetchWrapper.post(`${backendUrl}/config/discord-roles/sync`, { season_id: seasonId, binding_ids: bindingIds ?? null });
+  },
+  // The one season automatic sync follows; null turns it off
+  async setDiscordSyncSeason(seasonId: number | null) {
+    return await fetchWrapper.put(`${backendUrl}/config/settings`, { settings: { discord_role_sync_season: seasonId === null ? "" : String(seasonId) } });
   },
   async fetchAdmins() {
     return await fetchWrapper.get(`${backendUrl}/config/admins`);
@@ -60,25 +65,13 @@ const store = {
   async fetchDiscordGuildRoles() {
     return await fetchWrapper.get(`${backendUrl}/config/discord-guild-roles`);
   },
-  // A hidden role stays out of the Not bound column; the app never touches it
-  async hideDiscordRole(discord_role: string) {
-    return await fetchWrapper.post(`${backendUrl}/config/discord-hidden-roles`, { discord_role });
-  },
-  async unhideDiscordRole(discord_role: string) {
-    await fetchWrapper.delete(`${backendUrl}/config/discord-hidden-roles/${discord_role}`);
-  },
-  // The groups of people a binding can point at, counted over the scope: the current season, one season, or every season
-  async fetchDiscordRoleGroups({ season_id, scope }: { season_id: number | null; scope: string }) {
-    return await fetchWrapper.get(`${backendUrl}/config/discord-role-groups?season_id=${season_id}&scope=${scope}`);
-  },
-  async fetchDiscordRoleBindings() {
-    return await fetchWrapper.get(`${backendUrl}/config/discord-role-bindings`);
-  },
-  async createDiscordRoleBinding(binding: any) {
+  // A rule of one season: kind, season_id, team_id for a team rule, and the role
+  async createDiscordRoleBinding(binding: { kind: string; season_id: number; team_id: number | null; discord_role: string }) {
     return await fetchWrapper.post(`${backendUrl}/config/discord-role-bindings`, binding);
   },
-  async updateDiscordRoleBinding(id: number, binding: any) {
-    return await fetchWrapper.put(`${backendUrl}/config/discord-role-bindings/${id}`, binding);
+  // A rule keeps its season, kind and team; only its role changes
+  async updateDiscordRoleBinding(id: number, discord_role: string) {
+    return await fetchWrapper.put(`${backendUrl}/config/discord-role-bindings/${id}`, { discord_role });
   },
   async deleteDiscordRoleBinding(id: number) {
     await fetchWrapper.delete(`${backendUrl}/config/discord-role-bindings/${id}`);

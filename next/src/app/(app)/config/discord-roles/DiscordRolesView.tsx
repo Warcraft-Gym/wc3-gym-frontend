@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/Combobox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/Icon";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -16,7 +18,19 @@ import { StatusAlert } from "@/components/StatusAlert";
 import { useConfigStore, useSeason } from "@/stores";
 import { resolveCurrentSeasonId } from "@/helpers/current-season";
 import { byNewest } from "@/helpers/season-order.mjs";
-import { autoCaption, openingSeason, removeReason, rolesInUse, ruleChanges, ruleSections, ruleStatus, seasonTotals, skipReason } from "@/helpers/discord-roles.mjs";
+import {
+  autoCaption,
+  filterMembers,
+  memberFilters,
+  openingSeason,
+  roleChoices,
+  rolesInUse,
+  ruleChanges,
+  ruleMembers,
+  ruleSections,
+  ruleStatus,
+  seasonTotals,
+} from "@/helpers/discord-roles.mjs";
 import { cn } from "@/lib/utils";
 
 type Account = { user_id: number | null; discord_id: string; name: string; reason?: string | null };
@@ -29,52 +43,96 @@ type Rule = {
   add: Account[];
   remove: Account[];
   skipped: Account[];
-  unchanged: number;
+  keep: Account[];
 };
 type SeasonRoles = { season_id: number; auto_season_id: number | null; connected: boolean; rules: Rule[] };
 type GuildRole = { id: string; name: string; color?: string | null; position: number; members: number; manageable: boolean };
 type Refused = { name: string; discord_role: string; grant: boolean };
 type Done = { applied: number; refused: Refused[] };
+type Choice = { value: string; title: string; color: string | null; takenBy?: string; disabled: boolean };
 
-// Tailwind reads whole class names, so each list's heading colour is spelled out
-const TONE_TEXT: Record<string, string> = { success: "text-success", error: "text-error", warning: "text-warning" };
 const keyOf = (rule: Rule) => `${rule.kind}:${rule.team_id ?? ""}`;
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const dotStyle = (color: string | null | undefined) => ({ background: color ?? "var(--muted-foreground)" });
 
 /** A Discord role as a coloured dot and its name. */
 function RoleChip({ role }: { role: GuildRole | undefined }) {
   return (
     <span className="inline-flex h-7 max-w-full items-center gap-2 rounded-full bg-muted px-3 text-sm font-medium dark:ring-1 dark:ring-inset dark:ring-(--panel-line)">
-      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: role?.color ?? "var(--muted-foreground)" }} />
+      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={dotStyle(role?.color)} />
       <span className="truncate">{role?.name ?? "Unknown role"}</span>
     </span>
   );
 }
 
-/** One list of people in a rule's dialog, with why each one is there. */
-function People({ title, tone, people, why }: { title: string; tone: string; people: Account[]; why?: (account: Account) => string }) {
-  if (!people.length) return null;
+/** One rule's role, picked right in its row: type to narrow the server's roles, "No role" takes the
+ *  rule away, and a role another rule of the season uses shows and can't be picked. */
+function RolePicker({ rule, choices, disabled, onPick }: { rule: Rule; choices: Choice[]; disabled: boolean; onPick: (role: string | null) => void }) {
+  const id = `role-${keyOf(rule)}`;
   return (
-    <section className="flex flex-col gap-1">
-      <h3 className={cn("text-sm font-bold", TONE_TEXT[tone])}>
-        {title} ({people.length})
-      </h3>
-      <ul className="flex flex-col">
-        {people.map((account) => (
-          <li key={`${account.user_id}:${account.discord_id}`} className="flex flex-wrap items-baseline gap-x-3 border-t border-border/60 py-1.5">
-            <span className="font-semibold">{account.name}</span>
-            {why ? <span className="text-xs text-muted-foreground">{why(account)}</span> : null}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="w-full md:w-56">
+      <label htmlFor={id} className="sr-only">
+        Discord role for {rule.label}
+      </label>
+      <Combobox
+        id={id}
+        items={choices}
+        value={rule.discord_role}
+        onChange={(value) => onPick(value ? value : null)}
+        label="Pick a role"
+        placeholder="Type a role name"
+        empty="No role by that name"
+        disabled={disabled}
+        className="h-8"
+        row={(choice: Choice) => (
+          <span className="flex min-w-0 items-center gap-2">
+            {choice.value ? <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={dotStyle(choice.color)} /> : null}
+            <span className="truncate">{choice.title}</span>
+            {choice.takenBy ? <span className="shrink-0 text-xs text-muted-foreground">· used by {choice.takenBy}</span> : null}
+          </span>
+        )}
+      />
+    </div>
   );
 }
 
-/** One season's Discord role rules: the season role, a role per team and the fantasy role. Each rule
- *  opens to who a sync gives the role, takes it from and cannot reach, and Sync all shows the season's
- *  total before anything changes. The automatic sync switch marks the one season whose rules follow
- *  roster, captain and fantasy changes right away. */
+/** Everyone a rule concerns, with a search and a chip per status. */
+function People({ rule, seasonName }: { rule: Rule; seasonName: string }) {
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("all");
+  const rows = useMemo(() => ruleMembers(rule, seasonName), [rule, seasonName]);
+  const shown = filterMembers(rows, text, status);
+  return (
+    <div className="flex flex-col gap-3">
+      <Input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="Search a name or Discord id" aria-label="Search the people of this rule" />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
+        {memberFilters(rows).map((filter: any) => (
+          <Button key={filter.status} size="sm" variant={status === filter.status ? "secondary" : "outline"} aria-pressed={status === filter.status} onClick={() => setStatus(filter.status)}>
+            {filter.label} ({filter.count})
+          </Button>
+        ))}
+      </div>
+      {shown.length ? (
+        <ul className="flex max-h-[50dvh] flex-col overflow-y-auto">
+          {shown.map((row: any) => (
+            <li key={`${row.status}:${row.account.user_id}:${row.account.discord_id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 py-2">
+              <span className="font-semibold">{row.account.name}</span>
+              <Badge className={toneClass(row.tone)}>{row.label}</Badge>
+              {row.why ? <span className="text-xs text-muted-foreground">{row.why}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{rows.length ? "Nobody matches the search." : "Nobody earns or holds this role yet."}</p>
+      )}
+    </div>
+  );
+}
+
+/** One season's Discord role rules: the season role, a role per team and the fantasy role. A rule's
+ *  role is picked in its row; the row opens to everyone the rule concerns, and Sync all shows the
+ *  season's total before anything changes. The automatic sync switch marks the one season whose rules
+ *  follow roster, captain and fantasy changes right away. */
 export function DiscordRolesView() {
   const configStore = useConfigStore();
   const { seasons, fetchSeasons } = useSeason();
@@ -136,6 +194,7 @@ export function DiscordRolesView() {
   const rules = useMemo(() => view?.rules ?? [], [view]);
   const sections = useMemo(() => ruleSections(rules), [rules]);
   const totals = useMemo(() => seasonTotals(rules), [rules]);
+  const inUse = useMemo(() => rolesInUse(rules), [rules]);
   const openRule = rules.find((rule) => keyOf(rule) === openKey) ?? null;
   const autoOn = !!view && view.auto_season_id === seasonId;
   const connected = view?.connected ?? false;
@@ -166,6 +225,7 @@ export function DiscordRolesView() {
     if (seasonId === null || role === rule.discord_role) return;
     setIsSaving(true);
     setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       if (role === null && rule.binding_id !== null) await configStore.deleteDiscordRoleBinding(rule.binding_id);
       else if (role !== null && rule.binding_id !== null) await configStore.updateDiscordRoleBinding(rule.binding_id, role);
@@ -224,9 +284,13 @@ export function DiscordRolesView() {
     setDone(null);
   };
 
-  const inUse = rolesInUse(rules);
-  const pickable = (rule: Rule) =>
-    guildRoles.filter((role) => role.manageable || role.id === rule.discord_role).map((role) => ({ ...role, takenBy: role.id !== rule.discord_role ? inUse[role.id] : undefined }));
+  const chips = (rule: Rule) =>
+    ruleStatus(rule).map((chip: any) => (
+      <Badge key={chip.text} className={toneClass(chip.tone)}>
+        {chip.text === "In sync" ? <Icon name="mdi-check" className="text-success" /> : null}
+        {chip.text}
+      </Badge>
+    ));
 
   return (
     <div className="flex flex-col gap-6">
@@ -288,30 +352,21 @@ export function DiscordRolesView() {
               </div>
               {section.rules.length ? (
                 section.rules.map((rule: Rule) => (
-                  <button
-                    key={keyOf(rule)}
-                    type="button"
-                    onClick={() => setOpenKey(keyOf(rule))}
-                    className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 px-4 py-3 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                  >
-                    <span className="min-w-[140px] flex-1 font-semibold">{rule.label}</span>
-                    <span className="flex w-full items-center md:w-52">
-                      {rule.discord_role ? (
-                        <RoleChip role={roleById[rule.discord_role]} />
-                      ) : (
-                        <span className="inline-flex h-7 items-center rounded-full border border-dashed border-muted-foreground/50 px-3 text-sm text-muted-foreground">Pick a role</span>
-                      )}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5 md:w-72 md:justify-end">
-                      {ruleStatus(rule).map((chip: any) => (
-                        <Badge key={chip.text} className={toneClass(chip.tone)}>
-                          {chip.text === "In sync" ? <Icon name="mdi-check" className="text-success" /> : null}
-                          {chip.text}
-                        </Badge>
-                      ))}
-                    </span>
-                    <Icon name="mdi-chevron-right" className="text-muted-foreground max-md:hidden" />
-                  </button>
+                  <div key={keyOf(rule)} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/60 px-4 py-3">
+                    <button type="button" onClick={() => setOpenKey(keyOf(rule))} className="min-w-[140px] flex-1 text-left font-semibold hover:underline focus-visible:underline focus-visible:outline-none">
+                      {rule.label}
+                    </button>
+                    <RolePicker rule={rule} choices={roleChoices(guildRoles, rule, inUse)} disabled={isSaving} onPick={(role) => pickRole(rule, role)} />
+                    <button
+                      type="button"
+                      onClick={() => setOpenKey(keyOf(rule))}
+                      aria-label={`Who ${rule.label} covers`}
+                      className="-my-1 flex flex-wrap items-center gap-1.5 rounded-md py-1 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none md:w-80 md:justify-end md:px-2"
+                    >
+                      {chips(rule)}
+                      <Icon name="mdi-chevron-right" className="text-muted-foreground" />
+                    </button>
+                  </div>
                 ))
               ) : (
                 <p className="border-t border-border/60 px-4 py-3 text-sm text-muted-foreground">No team plays in this season yet.</p>
@@ -321,7 +376,7 @@ export function DiscordRolesView() {
         : null}
 
       <Dialog open={!!openRule} onOpenChange={(open) => (!open ? setOpenKey(null) : undefined)}>
-        <DialogContent size="sm">
+        <DialogContent size="md">
           {openRule ? (
             <>
               <DialogHeader>
@@ -337,60 +392,12 @@ export function DiscordRolesView() {
               <StatusAlert modelValue={errorMessage} onClose={() => setErrorMessage(null)} />
               <StatusAlert modelValue={successMessage} type="success" onClose={() => setSuccessMessage(null)} />
 
-              <div className="flex flex-col gap-1.5">
-                <Select
-                  items={[{ value: null, label: "No role (rule off)" }, ...pickable(openRule).map((role) => ({ value: role.id, label: role.name }))]}
-                  value={openRule.discord_role}
-                  onValueChange={(value) => pickRole(openRule, value as string | null)}
-                  disabled={isSaving}
-                >
-                  <SelectTrigger id="rule-role" className="w-full">
-                    <SelectValue placeholder="Pick a role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={null}>No role (rule off)</SelectItem>
-                    {pickable(openRule).map((role) => (
-                      <SelectItem key={role.id} value={role.id} disabled={!!role.takenBy}>
-                        <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: role.color ?? "var(--muted-foreground)" }} />
-                        {role.name}
-                        {role.takenBy ? <span className="text-xs text-muted-foreground">· used by {role.takenBy}</span> : null}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Label htmlFor="rule-role" className="order-first">
-                  Discord role
-                </Label>
-                <p className="text-xs text-muted-foreground">Only roles the bot can manage are listed.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {openRule.discord_role ? <RoleChip role={roleById[openRule.discord_role]} /> : <span className="text-sm text-muted-foreground">No role yet: pick one in the list to turn this rule on.</span>}
+                {chips(openRule)}
               </div>
 
-              {openRule.discord_role ? (
-                <div className="flex flex-col gap-4">
-                  {ruleChanges(openRule) === 0 ? (
-                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Icon name="mdi-check" className="text-success" />
-                      Everyone who earns this role has it, and nobody else does.
-                    </p>
-                  ) : null}
-                  <People title="Gets the role" tone="success" people={openRule.add} />
-                  <People title="Loses the role" tone="error" people={openRule.remove} why={(account) => removeReason(account, seasonName(seasonId))} />
-                  <People title="Can’t be reached" tone="warning" people={openRule.skipped} why={skipReason} />
-                  <p className="text-sm text-muted-foreground">
-                    Already have it: <strong className="text-foreground">{openRule.unchanged}</strong>
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm text-muted-foreground">Pick a role to turn this rule on. These players would get it:</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[...openRule.add, ...openRule.skipped].map((account) => (
-                      <Badge key={`${account.user_id}:${account.discord_id}`} className={toneClass(null)}>
-                        {account.name}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <People key={keyOf(openRule)} rule={openRule} seasonName={seasonName(seasonId)} />
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setOpenKey(null)}>

@@ -60,7 +60,7 @@ function RoleChip({ role }: { role: GuildRole | undefined }) {
   return (
     <span className="inline-flex h-7 max-w-full items-center gap-2 rounded-full bg-muted px-3 text-sm font-medium dark:ring-1 dark:ring-inset dark:ring-(--panel-line)">
       <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={dotStyle(role?.color)} />
-      <span className="truncate">{role?.name ?? "Unknown role"}</span>
+      <span className="truncate" title={role?.name ?? "Unknown role"}>{role?.name ?? "Unknown role"}</span>
     </span>
   );
 }
@@ -70,7 +70,7 @@ function RoleChip({ role }: { role: GuildRole | undefined }) {
 function RolePicker({ rule, choices, disabled, onPick }: { rule: Rule; choices: Choice[]; disabled: boolean; onPick: (role: string | null) => void }) {
   const id = `role-${keyOf(rule)}`;
   return (
-    <div className="w-full md:w-56">
+    <div className="w-full md:w-72">
       <label htmlFor={id} className="sr-only">
         Discord role for {rule.label}
       </label>
@@ -87,7 +87,7 @@ function RolePicker({ rule, choices, disabled, onPick }: { rule: Rule; choices: 
         row={(choice: Choice) => (
           <span className="flex min-w-0 items-center gap-2">
             {choice.value ? <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={dotStyle(choice.color)} /> : null}
-            <span className="truncate">{choice.title}</span>
+            <span className="truncate" title={choice.title}>{choice.title}</span>
             {choice.takenBy ? <span className="shrink-0 text-xs text-muted-foreground">· used by {choice.takenBy}</span> : null}
           </span>
         )}

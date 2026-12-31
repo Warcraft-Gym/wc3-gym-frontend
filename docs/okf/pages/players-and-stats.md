@@ -4,7 +4,7 @@ title: Players and stats
 description: The players list with the admin's tag controls, one player's page with his tags and the owner's actions, the season ladder and the Random stats helper.
 resource: ../../../next/src/app/(app)/players/PlayersView.tsx
 tags: [pages, players]
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2026-12-31T12:00:00Z }
 sources:
   - id: players
     resource: ../../../next/src/app/(app)/players/PlayersView.tsx
@@ -51,7 +51,7 @@ sources:
 
 | Path | Lowest role | View |
 |---|---|---|
-| `/players` | member | `PlayersView` |
+| `/players` | captain | `PlayersView` |
 | `/player/:id` | member | `PlayerView` |
 | `/ladder` | member | `LadderView` |
 | `/random-stats` | public | `RandomStatsView` |

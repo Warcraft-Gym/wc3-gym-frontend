@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2026-12-31
+
+* **Update**: [Players](pages/players-and-stats.md) takes a captain or an admin, and a captain opens the season's signups from "Signed-up players" in My Season on [Home](pages/member.md).
+
 ## 2026-12-27
 
 * **Update**: on the [Discord roles page](pages/site-admin.md) a rule's role is picked in its row with a type-ahead list, and a rule opens to everyone it concerns, with a search and a filter chip per status.

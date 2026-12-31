@@ -287,6 +287,13 @@ export function MySeason({
 
   return (
     <HomePanel id="my-season" icon="mdi-sword-cross" title={season?.name ? `My GNL Season · ${shortName(season.name)}` : "My GNL Season"} order={order} action={loading ? null : links}>
+      {/* a captain scouts the signups before the draft, signed up himself or not */}
+      {!loading && season && seat ? (
+        <Button variant="outline" size="sm" className="mb-3 text-primary-text" nativeButton={false} render={<Link href={`/players?season=${seasonSlug(season)}`} />}>
+          <Icon name="mdi-account-group" />
+          Signed-up players
+        </Button>
+      ) : null}
       {loading ? (
         <SkeletonRows rows={3} />
       ) : !season ? (

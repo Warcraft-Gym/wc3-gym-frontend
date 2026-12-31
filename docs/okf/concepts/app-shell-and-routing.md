@@ -4,7 +4,7 @@ title: App shell and routing
 description: One router on plain paths, a role rank per route, a guard that saves the return path, and a nav built from the hats a session wears, drawn as a top bar, a phone tab bar and an admin frame.
 resource: ../../../next/src/lib/routes.ts
 tags: [router, session]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T10:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-12-31T12:00:00Z }
 sources:
   - id: router
     resource: ../../../next/src/lib/routes.ts
@@ -31,8 +31,8 @@ sources:
 |---|---|
 | public | `/login`, `/sso-callback`, `/admin-login`, `/series/:id`, `/leagues`, `/leagues/:id`, `/events`, `/events/:id`, `/koth/dashboard`, `/random-stats`, `/credits`, `/no-access` |
 | guest | `/profile` only; it shows the join-the-Discord card |
-| member | `/`, `/signup`, `/availability`, `/players`, `/player/:id`, `/player-series/:id/veto`, `/seasons/:id`, `/match/:id`, `/upcoming`, `/teams`, `/team/:id`, `/team/:id/season/:season_id`, `/events/:id/entrants`, `/events/:id/admin` (the page lets in the event's runners only), `/events/new` and `/events/new/cup` (organizers only), `/fantasy`, `/fantasy-registration`, `/ladder` |
-| captain | `/seasons/:id/assign`, `/team/:id/season/:season_id/rounds` (reads; the view gates writes to admins) |
+| member | `/`, `/signup`, `/availability`, `/player/:id`, `/player-series/:id/veto`, `/seasons/:id`, `/match/:id`, `/upcoming`, `/teams`, `/team/:id`, `/team/:id/season/:season_id`, `/events/:id/entrants`, `/events/:id/admin` (the page lets in the event's runners only), `/events/new` and `/events/new/cup` (organizers only), `/fantasy`, `/fantasy-registration`, `/ladder` |
+| captain | `/players`, `/seasons/:id/assign`, `/team/:id/season/:season_id/rounds` (reads; the view gates writes to admins) |
 | admin | `/admin`, `/seasons`, `/seasons/:id/maps`, `/seasons/:id/achievements`, `/maps`, `/config`, `/config/discord-roles`, `/config/access`, `/fantasy/bets`, `/fantasy/tiers`, `/koth`, `/koth/nights/:id`, `/user-guide` |
 
 `/player-dashboard` redirects to the member's own player page and `/player-stats` to `/players`. What each page does is in the [pages](../pages/index.md) directory.

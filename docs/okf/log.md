@@ -2,7 +2,7 @@
 
 ## 2026-12-31
 
-* **Update**: [Players](pages/players-and-stats.md) takes a captain or an admin, and a captain opens the season's signups from "Signed-up players" in My Season on [Home](pages/member.md).
+* **Update**: [Players](pages/players-and-stats.md) takes a captain or an admin, and a captain opens the season's signups from "Signed-up players" and the season from "Season page", two buttons on top of My Season on [Home](pages/member.md). "Season page" takes the place of the "Season" link in the panel's title bar.
 
 ## 2026-12-27
 

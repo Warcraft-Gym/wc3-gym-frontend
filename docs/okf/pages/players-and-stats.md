@@ -51,7 +51,7 @@ sources:
 
 | Path | Lowest role | View |
 |---|---|---|
-| `/players` | member | `PlayersView` |
+| `/players` | captain | `PlayersView` |
 | `/player/:id` | member | `PlayerView` |
 | `/ladder` | member | `LadderView` |
 | `/random-stats` | public | `RandomStatsView` |

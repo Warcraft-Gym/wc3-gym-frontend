@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSignupRace, matchesPlayerSearch, myProfilePath, playersWithCareers, runEach, signupGroups, toggleIds } from './players.mjs';
+import { defaultSignupRace, gnlSeasonsOf, matchesPlayerSearch, myProfilePath, playersWithCareers, runEach, signupGroups, toggleIds } from './players.mjs';
 
 // A signup needs the race of THIS season, and the profile race cannot carry
 // that for a player who plays two. The last signup is his own answer; the
@@ -56,11 +56,24 @@ test('the player search matches a tag the person holds besides the active one', 
   assert.equal(matchesPlayerSearch(player, 'nobody'), false);
 });
 
-// The Discord handle is served only on the player read, so the search never matches it
-test('the player search ignores a Discord handle', () => {
-  const player = { name: 'FattsRussell', battleTag: 'BeLit#11855', discordTag: 'fatts' };
+// The Seasons column names GNL seasons alone, whatever else a signup row points at
+test('the seasons of a player are the GNL seasons they signed up for, newest first', () => {
+  // an imported season carries a higher id than a later one
+  const season17 = { id: 4, name: 'Season 17', start_date: '2026-03-02' };
+  const season18 = { id: 5, name: 'Season 18', start_date: '2026-09-07' };
+  const season9 = { id: 20, name: 'Season 9', start_date: '2022-03-07' };
+  const cup = { id: 7, name: 'Winter Cup', start_date: '2026-12-01' };
+  const player = { signup_seasons: [season9, season17, cup] };
+  assert.deepEqual(gnlSeasonsOf(player, [season9, season17, season18]), [season17, season9]);
+  const gnl = [season9, season17, season18];
+  assert.deepEqual(gnlSeasonsOf({}, gnl), []);
+});
+
+// Only an admin's and a captain's player list carry the Discord name; a row without one is never matched by it
+test('the player search matches the Discord name a row carries', () => {
+  const player = { name: 'Other', battleTag: 'BeLit#11855', discordTag: 'Fatts' };
   assert.equal(matchesPlayerSearch(player, 'fatts'), true);
-  assert.equal(matchesPlayerSearch({ ...player, name: 'Other' }, 'fatts'), false);
+  assert.equal(matchesPlayerSearch({ ...player, discordTag: null }, 'fatts'), false);
 });
 
 // The row and the header checkboxes of the players page tick and untick ids

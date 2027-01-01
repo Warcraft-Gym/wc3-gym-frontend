@@ -1,5 +1,10 @@
 # Bundle history
 
+## 2027-01-01
+
+* **Add**: an admin takes a player's signup back with "Remove from season" in the row menu of [Players](pages/players-and-stats.md); a player on a team leaves the team first.
+* **Update**: a captain's and an admin's [Players](pages/players-and-stats.md) list shows the Discord name after the player's name, and the search finds it. A phone row shows the name, the Discord name and the best MMR in place of the rating and the series record. The Seasons column names the GNL seasons a player signed up for, in place of the count of seasons and the Events column.
+
 ## 2026-12-27
 
 * **Update**: on the [Discord roles page](pages/site-admin.md) a rule's role is picked in its row with a type-ahead list, and a rule opens to everyone it concerns, with a search and a filter chip per status.

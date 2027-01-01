@@ -22,6 +22,7 @@ import { W3CSyncResultDialog, type SyncEntry } from "@/components/W3CSyncResultD
 import { useDeleteDialog } from "@/hooks/delete-dialog";
 import { PanelLinksContext } from "@/hooks/player-panel";
 import { pendingPerTeam, pickOrder, pickSets } from "@/helpers/draft.mjs";
+import { dateText, timeText } from "@/helpers/event-labels.mjs";
 import { filterByMmrRange, matchesPlayerSearch } from "@/helpers/players.mjs";
 import { raceWrapper } from "@/helpers/races";
 import { getW3CMMR, syncedAgo, syncedAt } from "@/helpers/w3c-stats";
@@ -390,6 +391,20 @@ export function SeasonTeamAssignView({ id }: { id: string }) {
             <RaceIcon raceIdentifier={row.original.signup_race} />
           </TapTooltip>
         ) : null,
+    },
+    {
+      id: "signed_up_at",
+      header: "Signed up",
+      enableSorting: false,
+      // an imported signup, and one made before the app stored the time, has none
+      cell: ({ row }: { row: { original: Row } }) =>
+        row.original.signed_up_at ? (
+          <TapTooltip className="whitespace-nowrap" content={timeText(row.original.signed_up_at)}>
+            {dateText(row.original.signed_up_at)}
+          </TapTooltip>
+        ) : (
+          <span className="text-muted-foreground">N/A</span>
+        ),
     },
     // the table lists players no team holds yet, so the team chips are the whole column
     ...(auth.isAdmin

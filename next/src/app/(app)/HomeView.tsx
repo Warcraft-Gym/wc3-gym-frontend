@@ -41,7 +41,7 @@ export function HomeView() {
   const { seasons, sharedSeasons } = useSeason();
   const { me, isAdmin } = useAuth();
 
-  // the series cards wait for /home/series, the event cards for the events reads, My Season for the season list, the events reads and /player-series
+  // the series cards wait for /home/series, the event cards for the events reads, My Season for the season list and /player-series, a captain's for the events reads too
   const [hubLoading, setHubLoading] = useState(true);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [seasonLoading, setSeasonLoading] = useState(true);
@@ -79,6 +79,8 @@ export function HomeView() {
   // the member's own row of that season, when /me lists him in it
   const currentEntry: Row | null = ((me?.seasons ?? []) as Row[]).find((season) => Number(season.id) === Number(currentId)) ?? null;
   const fantasySeasonId: number | null = currentId;
+  // a seat in that season puts the team's fixtures from /me/events on its rounds
+  const captainHere = viewer.seats.some((seat: Row) => Number(seat.season_id) === Number(currentId));
 
   // The events side: his own events, one card each, and the cups he may still enter; a cup he runs
   // but has not entered shows in both
@@ -251,20 +253,20 @@ export function HomeView() {
           .finally(() => {
             if (live) setEventsLoading(false);
           });
-        const [known] = await Promise.all([sharedSeasons(), eventsRead]);
-        if (!live) return;
-        const seasonId = homeSeason(known, me)?.id ?? me?.season_id ?? null;
-        await loadGames(seasonId);
-        if (!live) return;
-        setSeasonLoading(false);
-        // the fantasy reads come after My Season has drawn; the panel waits for its own
-        loadFantasy();
+        // My Season reads on its own: the season list, then its games
+        const seasonRead = sharedSeasons()
+          .then(async (known) => {
+            if (live) await loadGames(homeSeason(known, me)?.id ?? me?.season_id ?? null);
+          })
+          .finally(() => {
+            if (live) setSeasonLoading(false);
+          });
+        await Promise.all([seasonRead, eventsRead]);
+        // the fantasy reads come after My Season and the events reads have answered; the panel waits for its own
+        if (live) loadFantasy();
       } catch (error) {
         console.error("Error loading the home page:", error);
-        if (live) {
-          setErrorMessage((error as Error).message || "Failed to load the home page.");
-          setSeasonLoading(false);
-        }
+        if (live) setErrorMessage((error as Error).message || "Failed to load the home page.");
       }
     };
     load();
@@ -297,7 +299,7 @@ export function HomeView() {
             data={games}
             playerId={playerId}
             viewer={viewer}
-            loading={seasonLoading}
+            loading={seasonLoading || (captainHere && eventsLoading)}
             savingRound={savingRound}
             fixtures={drafts.matches}
             order={PANEL_ORDER.games}

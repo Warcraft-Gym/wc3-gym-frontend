@@ -2,7 +2,7 @@
 
 ## 2027-01-01
 
-* **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list, the events reads and its `GET /player-series`.
+* **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list and its `GET /player-series`; a captain's "My GNL Season" also waits for the events reads.
 * **Update**: the shell and Home share one read of `GET /leagues` and the season list when they open together (`sharedSeasons`, built on `sharedRead`); `fetchSeasons()` always reads again. [Stores](concepts/stores.md).
 
 ## 2026-12-27

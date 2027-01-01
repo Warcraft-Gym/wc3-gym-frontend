@@ -111,9 +111,9 @@ export function FilterPanel({
             value={selectedSeasonFilter}
             onValueChange={(value) => onSelectedSeasonFilterChange?.(value as number | null)}
           >
-            <SelectTrigger aria-label="Filter by events" className="w-full md:w-[220px]">
+            <SelectTrigger aria-label="Filter by season" className="w-full md:w-[220px]">
               <Icon name="mdi-calendar" className="text-muted-foreground" />
-              <SelectValue placeholder="Filter by events" />
+              <SelectValue placeholder="Filter by season" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={null}>All events</SelectItem>

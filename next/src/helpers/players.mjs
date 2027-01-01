@@ -5,6 +5,7 @@ export const matchesPlayerSearch = (player, query) => {
   const q = query.trim().toLowerCase();
   return (player.name || '').toLowerCase().includes(q)
     || (player.battleTag || '').toLowerCase().includes(q)
+    || (player.discordTag || '').toLowerCase().includes(q)
     || (player.tags || []).some((row) => (row.tag || '').toLowerCase().includes(q));
 };
 
@@ -30,7 +31,6 @@ export const playersWithCareers = (players, careers) => {
     rating: career?.rating ?? null,
     series_winrate: career?.series_winrate ?? null,
     games_winrate: career?.games_winrate ?? null,
-    seasons_played: career?.seasons_played ?? null,
   });
   return [
     ...players.map(p => ({ ...p, key: `p${p.id}`, ...totals(byPlayer.get(p.id) ?? null) })),
@@ -60,6 +60,11 @@ export const defaultSignupRace = (player) => {
     .sort(byNewest)[0];
   return last ? last.signup_race : (player.main_race ?? null);
 };
+
+// The GNL seasons a player signed up for, newest first. `gnlSeasons` is the
+// season store's list, which holds the seasons of the GNL league alone.
+export const gnlSeasonsOf = (player, gnlSeasons) =>
+  (player.signup_seasons || []).filter((season) => gnlSeasons.some((row) => row.id === season.id)).sort(byNewest);
 
 // Where the account's own profile lives. A member with no player row has only
 // the /profile page, which offers him the signup.

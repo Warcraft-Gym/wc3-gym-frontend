@@ -1,5 +1,10 @@
 # Bundle history
 
+## 2027-01-01
+
+* **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list, the events reads and its `GET /player-series`.
+* **Update**: the shell and Home share one read of `GET /leagues` and the season list when they open together (`sharedSeasons`, built on `sharedRead`); `fetchSeasons()` always reads again. [Stores](concepts/stores.md).
+
 ## 2026-12-27
 
 * **Update**: on the [Discord roles page](pages/site-admin.md) a rule's role is picked in its row with a type-ahead list, and a rule opens to everyone it concerns, with a search and a filter chip per status.

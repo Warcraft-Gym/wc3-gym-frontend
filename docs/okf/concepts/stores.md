@@ -4,7 +4,7 @@ title: Stores
 description: One store module per area holds every call to the backend; three of them also hold state the pages share. Views never fetch on their own.
 resource: ../../../next/src/stores/index.ts
 tags: [stores]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T10:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2027-01-01T06:34:07Z }
 sources:
   - id: index
     resource: ../../../next/src/stores/index.ts
@@ -41,7 +41,7 @@ sources:
 # Rules
 
 - Most views call a store and most components receive props. Thirteen views and components call `fetchWrapper` themselves, among them Home, the series page, the KOTH run page, the veto board and the report and schedule dialogs; games, the veto, replays and free time are read there.
-- `ensureSeasons()` loads the season list once; the guard calls it for routes that carry a slug.
+- `ensureSeasons()` loads the season list once; the guard calls it for routes that carry a slug. `ensureSeasons()` and `sharedSeasons()` share one read of the season list while it is out (`sharedRead` in `next/src/helpers/shared-read.mjs`), so the shell and Home read it once when they open together. `fetchSeasons()` always reads again, which a view needs after a write.
 - The season store selects the league whose kind is `gnl`, reads its rows through `/events`, and translates the common event phase into the four season-page lifecycle words.
 - The team store uses that GNL league id for team identity routes and an event id for rosters, captains, availability and standings.
 - `resolveCurrentSeasonId()` in `next/src/helpers/current-season.js` reads the `current_gnl_season` setting and falls back to the newest season, the same rule the backend applies.

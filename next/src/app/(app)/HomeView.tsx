@@ -38,10 +38,13 @@ export function HomeView() {
   const configStore = useConfigStore();
   const availabilityStore = useAvailabilityStore();
   const fantasyStore = useFantasyStore();
-  const { seasons, fetchSeasons } = useSeason();
+  const { seasons, sharedSeasons } = useSeason();
   const { me, isAdmin } = useAuth();
 
-  const [loading, setLoading] = useState(true);
+  // the series cards wait for /home/series, the event cards for the events reads, My Season for the season list, the events reads and /player-series
+  const [hubLoading, setHubLoading] = useState(true);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [seasonLoading, setSeasonLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // a signup lands here with ?signed_up=<season>; Home confirms it once
   const signedUp = useSearchParams().get("signed_up");
@@ -222,34 +225,45 @@ export function HomeView() {
   useEffect(() => {
     let live = true;
     const load = async () => {
-      setLoading(true);
+      setHubLoading(true);
+      setEventsLoading(true);
+      setSeasonLoading(true);
       setErrorMessage(null);
+      // public, edge cached, once per page load
+      seriesStore
+        .homeSeries()
+        .catch(() => {
+          if (live) setErrorMessage("The upcoming series could not be loaded.");
+          return null;
+        })
+        .then((series) => {
+          if (!live) return;
+          setHub(series);
+          setHubLoading(false);
+        });
       try {
-        const [known, rows, series, side] = await Promise.all([
-          fetchSeasons(),
-          eventStore.myEvents(),
-          // public, edge cached, once per page load
-          seriesStore.homeSeries().catch(() => {
-            setErrorMessage("The upcoming series could not be loaded.");
-            return null;
-          }),
-          readEventsSide(),
-        ]);
+        const eventsRead = Promise.all([eventStore.myEvents(), readEventsSide()])
+          .then(([rows, side]) => {
+            if (!live) return;
+            setMyEvents(rows);
+            setEventsSide(side);
+          })
+          .finally(() => {
+            if (live) setEventsLoading(false);
+          });
+        const [known] = await Promise.all([sharedSeasons(), eventsRead]);
         if (!live) return;
-        setMyEvents(rows);
-        setEventsSide(side);
-        setHub(series);
         const seasonId = homeSeason(known, me)?.id ?? me?.season_id ?? null;
         await loadGames(seasonId);
         if (!live) return;
-        setLoading(false);
-        // the fantasy reads come after the page has drawn; the panel waits for its own
+        setSeasonLoading(false);
+        // the fantasy reads come after My Season has drawn; the panel waits for its own
         loadFantasy();
       } catch (error) {
         console.error("Error loading the home page:", error);
         if (live) {
           setErrorMessage((error as Error).message || "Failed to load the home page.");
-          setLoading(false);
+          setSeasonLoading(false);
         }
       }
     };
@@ -261,12 +275,12 @@ export function HomeView() {
 
   // A current season that changes after the load, as a late /me answer can, reads its own games
   useEffect(() => {
-    if (loading || gamesSeason.current === undefined || gamesSeason.current === currentId) return;
+    if (seasonLoading || gamesSeason.current === undefined || gamesSeason.current === currentId) return;
     (async () => {
       await loadGames(currentId);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentId, loading]);
+  }, [currentId, seasonLoading]);
 
   return (
     <>
@@ -283,7 +297,7 @@ export function HomeView() {
             data={games}
             playerId={playerId}
             viewer={viewer}
-            loading={loading}
+            loading={seasonLoading}
             savingRound={savingRound}
             fixtures={drafts.matches}
             order={PANEL_ORDER.games}
@@ -299,11 +313,11 @@ export function HomeView() {
             rows={hub?.next ?? []}
             casts={hub?.casts_upcoming ?? []}
             fixtures={drafts.others}
-            loading={loading}
+            loading={hubLoading}
             failed={!hub}
             order={PANEL_ORDER.next}
           />
-          <RecentSeries rows={hub?.recent ?? []} vods={hub?.casts_recent ?? []} loading={loading} order={PANEL_ORDER.recent} />
+          <RecentSeries rows={hub?.recent ?? []} vods={hub?.casts_recent ?? []} loading={hubLoading} order={PANEL_ORDER.recent} />
           {/* drawn once its reads say it has something to offer, so it never shows and then vanishes */}
           {fantasy.state ? (
             <FantasyPanel state={fantasy.state} rows={fantasy.rows} loading={false} order={PANEL_ORDER.fantasy} onBet={setBetSeries} />
@@ -312,13 +326,13 @@ export function HomeView() {
         <div className="contents min-[960px]:flex min-[960px]:min-w-0 min-[960px]:flex-col min-[960px]:gap-5">
           <MyEvents
             cards={mine}
-            loading={loading}
+            loading={eventsLoading}
             order={PANEL_ORDER.mine}
             onChanged={reloadEvents}
             onError={setErrorMessage}
             onMessage={setSuccessMessage}
           />
-          <UpcomingEvents rows={upcoming} loading={loading} order={PANEL_ORDER.upcoming} busy={signupBusy} onSignUp={signUp} />
+          <UpcomingEvents rows={upcoming} loading={eventsLoading} order={PANEL_ORDER.upcoming} busy={signupBusy} onSignUp={signUp} />
         </div>
       </div>
 

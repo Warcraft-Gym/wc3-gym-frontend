@@ -2,6 +2,7 @@
 
 ## 2027-01-01
 
+* **Update**: an admin gets the buttons "Signed-up players" and "Season page" on top of My Season on [Home](pages/member.md), as a captain does.
 * **Add**: an admin takes a player's signup back with "Remove from season" in the row menu of [Players](pages/players-and-stats.md); a player on a team leaves the team first.
 * **Update**: a captain's and an admin's [Players](pages/players-and-stats.md) list shows the Discord name after the player's name, and the search finds it. A phone row shows the name, the Discord name and the best MMR in place of the rating and the series record. The Seasons column names the GNL seasons a player signed up for, in place of the count of seasons and the Events column.
 

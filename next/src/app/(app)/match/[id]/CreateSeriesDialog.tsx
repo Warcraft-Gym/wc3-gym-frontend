@@ -75,7 +75,7 @@ export function CreateSeriesDialog({
     if (!side) return null;
     return (
       <div className="card flex min-w-0 flex-none flex-col overflow-hidden rounded @5xl/dialog:flex-1">
-        <div className="flex flex-wrap items-center gap-2 banner bg-banner px-3 py-2 text-on-banner">
+        <div className="flex flex-wrap items-center gap-2 banner bg-banner px-3 py-2 text-primary">
           {/* the dialog holds unsaved picks, so the team reads as plain text */}
           <TeamName team={side.team} plain className="font-bold" />
           {/* the search shrinks before it drops under the name, so both tables start on the same line */}
@@ -120,9 +120,10 @@ export function CreateSeriesDialog({
               id: "w3c_mmr",
               accessorFn: (row: Row) => mmrOf(row, row.signup_race) || 0,
               header: () => <W3CMmr />,
+              meta: { className: "text-right" },
               // the synced time beside the rating, under it where two tables share the width, and left out on a phone
               cell: ({ row }) => (
-                <div className="flex flex-wrap items-baseline gap-x-2">
+                <div className="flex flex-wrap items-baseline justify-end gap-x-2">
                   <span className="tnum">{mmrOf(row.original, row.original.signup_race) || "N/A"}</span>
                   <span className="hidden @md/dialog:inline">
                     <SyncedLine player={row.original} />

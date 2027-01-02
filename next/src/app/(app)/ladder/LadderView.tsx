@@ -394,6 +394,7 @@ export function LadderView() {
                   id: "ladder_points",
                   accessorKey: "ladder_points",
                   header: () => <ColumnNote title="Ladder points" note={LADDER_NOTE} />,
+                  meta: { className: "text-right" },
                 },
                 {
                   id: "badgePoints",
@@ -405,20 +406,23 @@ export function LadderView() {
                   id: "points",
                   accessorKey: "points",
                   header: () => <ColumnNote title="Total points" note={SCORED_NOTE} />,
+                  meta: { className: "text-right" },
                   cell: ({ row }) => <span className="font-bold">{row.original.points}</span>,
                 },
-                { id: "wins", accessorKey: "wins", header: "Wins" },
-                { id: "losses", accessorKey: "losses", header: "Losses" },
+                { id: "wins", accessorKey: "wins", header: "Wins", meta: { className: "text-right" } },
+                { id: "losses", accessorKey: "losses", header: "Losses", meta: { className: "text-right" } },
                 {
                   id: "mmr",
                   accessorKey: "mmr",
                   header: () => <W3CMmr />,
+                  meta: { className: "text-right" },
                   cell: ({ row }) => row.original.mmr ?? "—",
                 },
                 {
                   id: "mmrDiff",
                   accessorKey: "mmrDiff",
                   header: () => <W3CMmr suffix=" +/-" />,
+                  meta: { className: "text-right" },
                   cell: ({ row }) => (row.original.mmrDiff == null ? "—" : row.original.mmrDiff > 0 ? `+${row.original.mmrDiff}` : row.original.mmrDiff),
                 },
               ]}

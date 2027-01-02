@@ -7,7 +7,11 @@ export function TapTooltip({ children, content, className }: { children: React.R
   const [open, setOpen] = useState(false);
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger render={<span className={className} onClick={() => setOpen((o) => !o)}>{children}</span>} />
+      <TooltipTrigger render={<span className={className} onClick={(event) => {
+            // the tap opens the tooltip and never reaches the row
+            event.stopPropagation();
+            setOpen((o) => !o);
+          }}>{children}</span>} />
       <TooltipContent>{content}</TooltipContent>
     </Tooltip>
   );

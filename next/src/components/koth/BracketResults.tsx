@@ -86,7 +86,7 @@ export function PlayedTable({ played, total, admin, clean, archived }: { played:
                 <td className={cn("py-1.5 pl-2", quiet)} colSpan={unknownLeft ? 2 : undefined}>
                   {/* "Winner withdrew" drops under the second side when both do not fit */}
                   <div className={cn(unknownLeft && "flex flex-wrap items-center gap-x-1.5")}>
-                    <span className={cn(cell, !row.undecided && !row.friendly && "[&_.name]:opacity-(--v-medium-emphasis-opacity)")}>
+                    <span className={cn(cell, !row.undecided && !row.friendly && "[&_.name]:text-muted-foreground")}>
                       {/* a series with no winner names its two sides, neither of them the loser */}
                       {row.undecided ? <span className="shrink-0 text-xs text-muted-foreground">vs</span> : null}
                       <BoardPlayer row={{ ...row.loser, mmr: null }} race={null} warn={false} noFlag={archived} />

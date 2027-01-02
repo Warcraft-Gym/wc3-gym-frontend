@@ -126,7 +126,7 @@ export function LeaguesView() {
         </div>
       ) : null}
 
-      <Card className="card">
+      <Card className="card gap-0 py-0">
         {loading ? <Progress value={null} /> : null}
         <div className="table-scroll overflow-x-auto">
           <Table>

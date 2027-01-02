@@ -278,7 +278,7 @@ export function FantasyTiersView() {
               <span className="mr-2 text-muted-foreground">
                 {group.rows.length} {group.rows.length === 1 ? "player" : "players"}
               </span>
-              <span className="text-[rgba(var(--v-theme-on-surface),0.38)]">{group.range}</span>
+              <span className="text-muted-foreground">{group.range}</span>
             </TableCell>
           )}
           rows={({ group }) =>

@@ -290,7 +290,7 @@ export function EventsView() {
                 <span className="text-sm text-muted-foreground">The cups you create or were added to</span>
               </div>
               {yours.length ? (
-                <Card className="card">
+                <Card className="card gap-0 py-0">
                   <div className="table-scroll overflow-x-auto">
                     <Table>
                       <TableHeader>
@@ -431,7 +431,7 @@ export function EventsView() {
           <section className="mb-6">
             <h2 className="mb-3 text-xl">Upcoming</h2>
             {upcoming.length ? (
-              <Card className="card">
+              <Card className="card gap-0 py-0">
                 <div className="table-scroll overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -483,7 +483,7 @@ export function EventsView() {
 
           <section>
             <h2 className="mb-3 text-xl">Past</h2>
-            <Card className="card">
+            <Card className="card gap-0 py-0">
               <div className="table-scroll overflow-x-auto">
                 <Table>
                   <TableHeader>

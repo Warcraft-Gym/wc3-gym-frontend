@@ -40,7 +40,6 @@ const pointsNotes = POINTS_NOTES as Record<string, string>;
 // A player still in his placement games has no MMR, so there is no span to subtract
 const ladderMmrDiff = (row: Row) => (row.mmr?.current != null && row.mmr?.start != null ? row.mmr.current - row.mmr.start : null);
 
-const diffClass = (diff: number | null) => (diff == null ? "" : diff > 0 ? "text-win" : diff < 0 ? "text-loss" : "");
 
 export function SeasonTeamDetailsView({ id, seasonKey }: { id: string; seasonKey: string }) {
   const auth = useAuth();
@@ -337,7 +336,7 @@ export function SeasonTeamDetailsView({ id, seasonKey }: { id: string; seasonKey
                     <TableCell className="tnum text-right text-win">{row.wins}</TableCell>
                     <TableCell className="tnum text-right text-loss">{row.losses}</TableCell>
                     <TableCell className="tnum text-right">{row.mmr?.current ?? "—"}</TableCell>
-                    <TableCell className={`tnum hidden text-right min-[960px]:table-cell ${diffClass(ladderMmrDiff(row))}`}>
+                    <TableCell className="tnum hidden text-right min-[960px]:table-cell">
                       {ladderMmrDiff(row) == null ? "—" : ladderMmrDiff(row)! > 0 ? `+${ladderMmrDiff(row)}` : ladderMmrDiff(row)}
                     </TableCell>
                   </TableRow>

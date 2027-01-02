@@ -123,7 +123,7 @@ export function KothView() {
 
       <StatusAlert modelValue={error} onClose={() => setError(null)} />
 
-      <Card className="card">
+      <Card className="card gap-0 py-0">
         {loading ? <Progress value={null} /> : null}
         <DataTable
           data={nights}

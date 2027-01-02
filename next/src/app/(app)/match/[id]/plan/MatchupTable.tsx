@@ -55,7 +55,7 @@ function SortHead({
           <span className="text-[10px] tnum">{index + 1}</span>
         </span>
       ) : (
-        <Icon name="mdi-swap-vertical" size={14} className="opacity-30" />
+        <Icon name="mdi-arrow-up" size={14} className="opacity-25" />
       )}
     </button>
   );
@@ -240,7 +240,7 @@ export function MatchupTable({
           {
             id: "games",
             header: () => head("games", "Series played"),
-            meta: { label: "Series played" },
+            meta: { label: "Series played", className: "text-right" },
             enableSorting: false,
             cell: ({ row }: { row: { original: Row } }) => {
               const { a, b } = row.original;
@@ -255,7 +255,7 @@ export function MatchupTable({
           {
             id: "mmr",
             header: () => head("mmr", "MMR difference"),
-            meta: { label: "MMR difference" },
+            meta: { label: "MMR difference", className: "text-right" },
             enableSorting: false,
             cell: ({ row }: { row: { original: Row } }) => (
               <span className="flex items-center justify-end gap-1.5 tnum">

@@ -368,10 +368,6 @@ export function FantasyDashboardView() {
     return "Unknown";
   };
 
-  // For the betting view the score chip only carries the result, not the captain's score
-  const scoreTone = (series: any) =>
-    series.player1_score > series.player2_score ? "text-win border-win" : series.player2_score > series.player1_score ? "text-loss border-loss" : "text-foreground border-draw";
-
   const teamItems = teams.map((team) => ({ value: String(team.id), title: teamTitle(team), team }));
   const teamRow = (item: { title: string; team: any }) => (
     <>
@@ -420,10 +416,11 @@ export function FantasyDashboardView() {
       id: "score",
       header: "Score",
       enableSorting: false,
+      meta: { className: "text-right" },
       cell: ({ row }: any) =>
         isScored(row.original) ? (
-          <Badge variant="outline" className={cn("tnum", scoreTone(row.original))}>
-            {record(row.original.player1_score || 0, row.original.player2_score || 0) ?? "—"}
+          <Badge variant="outline" className="tnum">
+            {`${row.original.player1_score || 0} – ${row.original.player2_score || 0}`}
           </Badge>
         ) : (
           <span className="text-muted-foreground">Not played</span>
@@ -667,11 +664,12 @@ export function FantasyDashboardView() {
                     Draft players
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="p-4">
+                <CardContent className="p-0">
                   <StatusAlert
                     modelValue={`Pick one player from each tier. Records and games are W3C ladder${windowLabel ? `, ${windowLabel}` : ""}.`}
                     type="info"
                     closable={false}
+                    className="m-4"
                   />
 
                   <GroupedTable
@@ -773,14 +771,14 @@ export function FantasyDashboardView() {
             ) : null}
           </CardTitle>
         </CardHeader>
-        <CardContent className="p-4">
+        <CardContent className="p-0">
           {/* No team, so no bets */}
           {!existingTeam && (ended || phase !== "open") ? (
-            <StatusAlert modelValue={`No team in ${seasonName}, so no bets.`} type="info" closable={false} />
+            <StatusAlert modelValue={`No team in ${seasonName}, so no bets.`} type="info" closable={false} className="m-4" />
           ) : !existingTeam ? (
-            <StatusAlert modelValue="Register a team first. You need to register a fantasy team before you can place bets on matches." type="info" closable={false} />
+            <StatusAlert modelValue="Register a team first. You need to register a fantasy team before you can place bets on matches." type="info" closable={false} className="m-4" />
           ) : fantasySeries.length === 0 ? (
-            <StatusAlert modelValue="No fantasy matches yet. No fantasy matches are scheduled for betting. They appear once the round is drawn." type="info" closable={false} />
+            <StatusAlert modelValue="No fantasy matches yet. No fantasy matches are scheduled for betting. They appear once the round is drawn." type="info" closable={false} className="m-4" />
           ) : (
             <DataTable
               data={fantasySeriesWithBets}

@@ -290,15 +290,16 @@ export function FantasyLeaderboardView() {
     id: key,
     accessorKey: key,
     header,
+    meta: { className: "text-right" },
     cell: ({ row }: any) => row.original[key] || 0,
   });
 
   const columns: any[] = [
-    { id: "rank", header: "Rank", enableSorting: false, cell: ({ row }: any) => <Badge variant={rankVariant(row.index + 1)}>{row.index + 1}</Badge> },
+    { id: "rank", header: "Rank", enableSorting: false, meta: { className: "text-right" }, cell: ({ row }: any) => <Badge variant={rankVariant(row.index + 1)}>{row.index + 1}</Badge> },
     { id: "name", accessorKey: "name", header: "Fantasy team", enableSorting: false, cell: ({ row }: any) => row.original.name || "N/A" },
     {
       id: "captain",
-      header: "Fantasy Captain",
+      header: "Fantasy captain",
       enableSorting: false,
       // no race: the captain bets, they don't play
       cell: ({ row }: any) => (row.original.captain ? <PlayerName player={row.original.captain} /> : "N/A"),
@@ -310,7 +311,7 @@ export function FantasyLeaderboardView() {
     pointsColumn("player_points", "Player points"),
     pointsColumn("bench_points", "Bench points"),
     pointsColumn("bet_points", "Bet points"),
-    { id: "total_points", accessorKey: "total_points", header: "Total", cell: ({ row }: any) => <strong>{row.original.total_points || 0}</strong> },
+    { id: "total_points", accessorKey: "total_points", header: "Total", meta: { className: "text-right" }, cell: ({ row }: any) => <strong>{row.original.total_points || 0}</strong> },
     // the column exists only for viewers with at least one visible row action: admin, or captain of a listed team
     ...(auth.isAdmin || teams.some(canEditOwn)
       ? [

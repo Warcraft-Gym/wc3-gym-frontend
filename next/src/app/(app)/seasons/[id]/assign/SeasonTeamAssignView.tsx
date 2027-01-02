@@ -363,7 +363,7 @@ export function SeasonTeamAssignView({ id }: { id: string }) {
       id: "w3c_mmr",
       // The head row shows the W3C mark; meta.label names the column where the mark cannot go: the stacked phone row.
       header: () => <W3CMmr />,
-      meta: { label: "MMR" },
+      meta: { label: "MMR", className: "text-right" },
       enableSorting: false,
       cell: ({ row }: { row: { original: Row } }) => (
         <>

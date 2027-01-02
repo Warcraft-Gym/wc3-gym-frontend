@@ -112,14 +112,16 @@ export function PublishedSeries({
             { id: "player1.name", accessorFn: (row: Row) => row.player1?.name ?? "", header: "Player 1", cell: ({ row }) => nameCell(row.original, 1) },
             {
               id: "p1_score",
-              header: "P1 Score",
+              header: "P1 score",
               enableSorting: false,
+              meta: { className: "text-right" },
               cell: ({ row }) => scoreBadge(row.original.player1_score, row.original.player1_score > row.original.player2_score),
             },
             {
               id: "p2_score",
-              header: "P2 Score",
+              header: "P2 score",
               enableSorting: false,
+              meta: { className: "text-right" },
               cell: ({ row }) => scoreBadge(row.original.player2_score, row.original.player2_score > row.original.player1_score),
             },
             { id: "player2.name", accessorFn: (row: Row) => row.player2?.name ?? "", header: "Player 2", cell: ({ row }) => nameCell(row.original, 2) },

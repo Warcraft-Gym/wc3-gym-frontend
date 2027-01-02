@@ -13,7 +13,8 @@ import { StatusAlert } from "@/components/StatusAlert";
 import { TeamName } from "@/components/TeamName";
 import { W3CIcon } from "@/components/W3CIcon";
 import { W3CMmr } from "@/components/W3CMmr";
-import { SyncedLine, mmrOf, type Row } from "./match-cells";
+import { SyncedLine } from "@/components/SyncedLine";
+import { mmrOf, type Row } from "./match-cells";
 
 export type SideTeam = { team: Row; roster: Row[]; isOut: (player: Row) => boolean };
 

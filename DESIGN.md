@@ -291,6 +291,9 @@ The nav is built from the hats a session wears (`next/src/helpers/nav-model.mjs`
 - A cell the reader cannot use wears a 45° hatch, the `.hatched` utility in `globals.css`, so it reads apart from a plain fill in both themes.
 - The Settings page `/config` is one card of six sections, each an `Accordion` header that opens and closes, all closed on load so the page reads as a list of headers. A failed save opens the sections that hold unsaved edits. The Save settings and Reset buttons sit outside the sections and always show, and the About settings card folds the same way.
 - A control draws no default before its data arrives. Until the data lands the control is inert: a skeleton, or a disabled control with `aria-busy`, so a tap cannot write a value the reader never picked.
+- `DataTable` takes a class per column in `meta.className`, on the head cell and on every cell of the column: the alignment, a width, a column that hides by the width of its card (`hidden @2xl/players:table-cell` under `@container/players`).
+- `DataTable` takes `loading`. With no rows it draws a page of skeleton rows, each with `skeletonClassName`, and a skeleton range in the pager with both arrows off. With rows it keeps them and marks the table busy.
+- A table page never covers itself while it loads. The header, the filters and the table card draw at once, and a first load shows skeleton rows in the table. A read while rows are on screen keeps them and shows `<Progress value={null} />` at the top of the card. No full-screen overlay.
 - A value the reader cannot edit is drawn as a disabled field or as plain text, never as a focusable read-only input. The one exception is the text a refused copy shows selected, so the reader copies it by hand.
 
 ## Data display
@@ -313,7 +316,7 @@ Start from what the reader of that page wants to decide. Then pick the form. Pic
 | When are games played? | A heat map in one hue | `SeasonReportView.tsx` |
 | What share was won? | The record with its percent. No bar | `record` in `next/src/helpers/figures.mjs` |
 | How does a player do against each race? | A race icon and a record per race | `next/src/components/VsRaces.tsx` |
-| Which MMR does a player hold? | One chip per ladder race | `next/src/components/RaceMmrChips.tsx` |
+| Which MMR does a player hold? | One chip per ladder race; in a table cell the plain form, icon and number in aligned tracks | `next/src/components/RaceMmrChips.tsx` |
 | When can two players meet? | Half-hour cells, the pick as a point | `next/src/components/player/ScheduleDialog.tsx` |
 | Could two players meet, before a series exists? | Half-hour cells, a time column per clock, each player's blocked hours in their own half | `next/src/components/AvailabilityCalendar.tsx` |
 | One headline number | A stat tile: the figure, its label, its scope | `SeasonReportView.tsx`, `TeamView.tsx` |
@@ -352,7 +355,7 @@ The `dataviz` skill ships a palette validator, `validate_palette.js`. It measure
 - A race is never a fixed property of a player. It belongs to a ladder season, to the signup of one event, or to one series. A player may sign up with another race for the next event.
 - A player holds one ladder row per race per W3Champions season, in `w3c_stats`. No surface reduces a player to one race or to one MMR without the race of that MMR beside it.
 - Three race facts exist, and a surface names the one it shows. The row's race is the race of this game or this series. The signup race is the race of one event entry, and the MMR of the player line reads that race alone (`next/src/components/PlayerName.tsx`). The profile race is one value the player declared, and it is a fallback only.
-- `RaceMmrChips` draws one chip per race with ladder games, sorted by MMR from high to low. A race without games draws no chip. A row from an older season carries its season, "S22".
+- `RaceMmrChips` draws one chip per race with ladder games, sorted by MMR from high to low. A race without games draws no chip. A row from an older season carries its season, "S22". In a table cell, `plain` draws each race as a track of the icon and the number instead of a chip.
 - A race icon needs a race source for its row: this game, this scheduled series or this signup. With no source, the row draws no icon.
 - `next/src/helpers/w3c-stats.js` reads the rows. With no race it answers no MMR, so a surface without a race prints no number.
 
@@ -439,6 +442,7 @@ These parts of the app break a rule above today.
 - The dots in `DivisionBracketing` have a 1.5 px ring. A pinned dot's ring is `on-surface`.
 - The games mark the `games` prop draws holds a fixed twenty-game rule over two W3C seasons. The event settings carry a games floor and the number of W3C seasons it counts over, and that mark reads neither. One of its two surfaces, the players page, pairs nobody (`next/src/helpers/games-rule.mjs`). The mark the `warning` prop draws reads the event's own rule, because the board read applies it.
 - Some surfaces still print a synced time without the W3C mark, while the match page and the roster head draw it: the player header prints the time as a caption under the MMR chips (`next/src/components/player/PlayerHeader.tsx`), the entrants table reads "Read from w3champions ..." or "Never read from w3champions" (`next/src/app/(app)/events/[id]/entrants/EntrantsView.tsx`), and the season assign page and the season team page print the time with a tooltip alone (`next/src/app/(app)/seasons/[id]/assign/SeasonTeamAssignView.tsx`, `next/src/app/(app)/team/[id]/season/[season_id]/SeasonTeamDetailsView.tsx`).
+- Seventeen views still cover the page with a spinner overlay while they load, among them the seasons list, the teams list, the maps page, the settings page and the ladder page; `grep -rn "inset-0 z-50" next/src/app` lists them.
 - Seven places ask through the browser's own confirm instead of a dialog, "Sit out all remaining rounds" on the captain check-in page among them.
 - The report dialog names the map each game plays as "the veto" even where no veto gave it. The map a game wants falls back to the map the series carries, so a series with no veto recorded can warn that "the veto gives game 1 <map>" (`next/src/components/ReportResultDialog.tsx`).
 - `FORMATS` in `next/src/helpers/event-labels.mjs` holds no captain-draft format, so nothing prints "Captain draft" yet.

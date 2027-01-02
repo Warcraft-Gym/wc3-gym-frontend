@@ -17,12 +17,14 @@ import type { Column, ColumnDef, ColumnVisibilityState, RowData, SortingState } 
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
 /** What a column may carry beyond its definition: the short label a stacked row and the phone
- *  sort select read, for a column whose header is a component and not a string. */
-type ColumnLabel = { label?: React.ReactNode };
+ *  sort select read, for a column whose header is a component and not a string, and a class
+ *  for its head cell and every cell of it. */
+type ColumnLabel = { label?: React.ReactNode; className?: string };
 
 // Only the three features this table needs: sort, page and column visibility.
 const features = tableFeatures({
@@ -69,6 +71,8 @@ export function DataTable<T extends RowData>({
   onExpand,
   onRowClick,
   rowClassName,
+  loading,
+  skeletonClassName,
   className,
 }: {
   columns: ColumnDef<typeof features, T>[];
@@ -91,6 +95,8 @@ export function DataTable<T extends RowData>({
   onExpand?: (row: T) => void; // the row just opened, so the caller can fetch its detail
   onRowClick?: (row: T) => void; // a click on a row with no detail to open; a control inside a cell stops its own click
   rowClassName?: (row: T) => string | undefined; // a class on one data row, such as a tint that marks it
+  loading?: boolean; // a read runs: skeleton rows while no row is there, else the rows stay
+  skeletonClassName?: string; // a class on each skeleton row, such as the height of a data row
   className?: string;
 }) {
   const [ownSorting, setOwnSorting] = useState<SortingState>([]);
@@ -146,6 +152,8 @@ export function DataTable<T extends RowData>({
   const first = total === 0 ? 0 : pageIndex * rows + 1;
   const last = Math.min(total, (pageIndex + 1) * rows);
   const span = columns.length + (expand ? 1 : 0);
+  // A first read draws skeleton rows in place of the empty line: a page of them, or five with no pager.
+  const skeleton = !!loading && table.getRowModel().rows.length === 0;
   // A stacked table hides its head row, so the phone sorts through a select instead.
   const sortable = mobileStack ? table.getVisibleFlatColumns().filter((column) => column.getCanSort()) : [];
   const active = table.state.sorting?.[0];
@@ -180,7 +188,7 @@ export function DataTable<T extends RowData>({
           </Button>
         </div>
       ) : null}
-      <div className={cn("table-scroll overflow-x-auto", className)}>
+      <div className={cn("table-scroll overflow-x-auto", className)} aria-busy={loading || undefined}>
         <table className={cn("w-full caption-bottom text-sm", mobileStack && "table-stack")}>
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
@@ -195,7 +203,7 @@ export function DataTable<T extends RowData>({
                       aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
                       onClick={header.column.getToggleSortingHandler()}
                       // The column the table is sorted by reads in the primary colour.
-                      className={cn(header.column.getCanSort() && "cursor-pointer select-none", sorted && "text-primary-text")}
+                      className={cn(header.column.getCanSort() && "cursor-pointer select-none", sorted && "text-primary-text", header.column.columnDef.meta?.className)}
                     >
                       {header.isPlaceholder ? null : <table.FlexRender header={header} />}
                       {/* An unsorted sortable column shows a faint sort icon. The arrow is the keyboard
@@ -220,7 +228,23 @@ export function DataTable<T extends RowData>({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
+            {skeleton ? (
+              Array.from({ length: size === ALL_ROWS ? 5 : size }, (_, index) => (
+                <TableRow key={index} className={skeletonClassName}>
+                  {expand ? (
+                    // the chevron column keeps the width its button gives it on a data row
+                    <TableCell className="min-w-11">
+                      <Skeleton className="skeleton h-4 w-3/4" />
+                    </TableCell>
+                  ) : null}
+                  {table.getVisibleLeafColumns().map((column) => (
+                    <TableCell key={column.id} className={column.columnDef.meta?.className}>
+                      <Skeleton className="skeleton h-4 w-3/4" />
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : table.getRowModel().rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={span} className="text-muted-foreground">
                   {empty}
@@ -254,7 +278,7 @@ export function DataTable<T extends RowData>({
                         </TableCell>
                       ) : null}
                       {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
+                        <TableCell key={cell.id} className={cell.column.columnDef.meta?.className}>
                           {/* a stacked row carries the column label as an element, where the head row is
                               hidden, so a screen reader reads the label with the value */}
                           {mobileStack ? <span className="stack-label">{labelOf(cell.column)}</span> : null}
@@ -305,13 +329,17 @@ export function DataTable<T extends RowData>({
           ) : (
             <span>Items per page: {pageSize}</span>
           )}
-          <span>
-            {first}-{last} of {total}
-          </span>
-          <button type="button" aria-label="Previous page" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()} className="disabled:opacity-50">
+          {skeleton ? (
+            <Skeleton className="skeleton h-4 w-20" />
+          ) : (
+            <span>
+              {first}-{last} of {total}
+            </span>
+          )}
+          <button type="button" aria-label="Previous page" disabled={skeleton || !table.getCanPreviousPage()} onClick={() => table.previousPage()} className="disabled:opacity-50">
             <Icon name="mdi-chevron-left" />
           </button>
-          <button type="button" aria-label="Next page" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()} className="disabled:opacity-50">
+          <button type="button" aria-label="Next page" disabled={skeleton || !table.getCanNextPage()} onClick={() => table.nextPage()} className="disabled:opacity-50">
             <Icon name="mdi-chevron-right" />
           </button>
         </div>

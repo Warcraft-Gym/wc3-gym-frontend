@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultSignupRace, gnlSeasonsOf, matchesPlayerSearch, myProfilePath, playersWithCareers, runEach, signupGroups, toggleIds } from './players.mjs';
+import { defaultSignupRace, gnlSeasonsOf, matchesPlayerSearch, myProfilePath, playersWithCareers, runEach, signupGroups, sortPlayers, toggleIds } from './players.mjs';
+
+test('the sort puts a row with no value last in both directions', () => {
+  const rows = [{ key: 'a', rating: 1500 }, { key: 'b', rating: null }, { key: 'c', rating: 1700 }, { key: 'd' }];
+  assert.deepEqual(sortPlayers(rows, 'rating', true).map((row) => row.key), ['c', 'a', 'b', 'd']);
+  assert.deepEqual(sortPlayers(rows, 'rating', false).map((row) => row.key), ['a', 'c', 'b', 'd']);
+});
+
+test('the sort orders numbers by value and text in natural order', () => {
+  assert.deepEqual(sortPlayers([{ n: 900 }, { n: 1200 }, { n: 80 }], 'n', false).map((row) => row.n), [80, 900, 1200]);
+  assert.deepEqual(sortPlayers([{ name: 'bob10' }, { name: 'Bob2' }, { name: 'alice' }], 'name', false).map((row) => row.name), ['alice', 'Bob2', 'bob10']);
+});
+
+test('the sort reads the career row when the row holds no value of its own', () => {
+  const rows = [{ key: 'a', career: { seasons_played: 2 } }, { key: 'b', seasons_played: 5 }, { key: 'c' }];
+  assert.deepEqual(sortPlayers(rows, 'seasons_played', true).map((row) => row.key), ['b', 'a', 'c']);
+});
+
+test('the sort leaves the rows it is given in their order', () => {
+  const rows = [{ n: 2 }, { n: 1 }];
+  sortPlayers(rows, 'n', false);
+  assert.deepEqual(rows.map((row) => row.n), [2, 1]);
+});
 
 // A signup needs the race of THIS season, and the profile race cannot carry
 // that for a player who plays two. The last signup is his own answer; the

@@ -38,6 +38,7 @@ export function FilterPanel({
   after,
   actions,
   summary,
+  seasonLoading,
 }: {
   seasons?: EventRow[];
   extraActive?: number;
@@ -61,6 +62,7 @@ export function FilterPanel({
   after?: React.ReactNode;
   actions?: React.ReactNode; // the page's buttons, at the end of the search row
   summary?: React.ReactNode;
+  seasonLoading?: boolean; // the season list or the current season is still on its way, so the select stays inert
 }) {
   const events = [...seasons].sort((a, b) => b.id - a.id);
   // Server and first paint agree on the phone layout; the desktop tree only mounts once
@@ -111,7 +113,7 @@ export function FilterPanel({
             value={selectedSeasonFilter}
             onValueChange={(value) => onSelectedSeasonFilterChange?.(value as number | null)}
           >
-            <SelectTrigger aria-label="Filter by season" className="w-full md:w-[220px]">
+            <SelectTrigger aria-label="Filter by season" className="w-full md:w-[220px]" disabled={seasonLoading} aria-busy={seasonLoading || undefined}>
               <Icon name="mdi-calendar" className="text-muted-foreground" />
               <SelectValue placeholder="Filter by season" />
             </SelectTrigger>

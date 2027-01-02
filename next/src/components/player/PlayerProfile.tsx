@@ -21,6 +21,7 @@ import { SeriesActionBar } from "@/components/SeriesActionBar";
 import { StatusAlert } from "@/components/StatusAlert";
 import { usePanelLinks } from "@/hooks/player-panel";
 import { useAuth, useAvailabilityStore, useBlockedTimes, useEventStore, usePlayerStore, useSeason, useSeasonStore } from "@/stores";
+import { keptPlayer } from "@/stores/player";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { myNight, myRaces } from "@/helpers/koth.mjs";
 import { roundCards, sitOutUndo, waitingLines } from "@/helpers/rounds.mjs";
@@ -47,9 +48,12 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
   const { seasons } = useSeason();
   const seasonStore = useSeasonStore();
 
-  const [player, setPlayer] = useState<Row | null>(null);
-  // The player read is out: the page draws its skeleton until it answers or fails
+  // A return visit draws the row this key answered last, and the read below replaces it
+  const [player, setPlayer] = useState<Row | null>(() => keptPlayer(playerKey) ?? null);
+  // The player read is out: with no kept row the page draws its skeleton until it answers or fails
   const [reading, setReading] = useState(true);
+  // Counts the saves on this visit: each one reads the events card again
+  const [revision, setRevision] = useState(0);
   const editDialog = useRef<EditPlayerDialogHandle>(null);
   const scheduleDialog = useRef<ScheduleDialogHandle>(null);
   const reportDialog = useRef<ReportResultDialogHandle>(null);
@@ -68,8 +72,10 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
     if (loaded.current && [String(loaded.current.id), loaded.current.battleTag].includes(playerKey)) return;
     let live = true;
     loaded.current = null;
-    setPlayer(null);
+    // a failed read leaves a kept row drawn under the error alert
+    setPlayer(keptPlayer(playerKey) ?? null);
     setReading(true);
+    setRevision(0);
     setErrorMessage(null);
     playerStore
       .getPlayer(playerKey)
@@ -257,6 +263,7 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
     const row = await playerStore.getPlayer(String(player?.id));
     loaded.current = row;
     setPlayer(row);
+    setRevision((count) => count + 1);
     onLoaded?.(row);
   };
 
@@ -361,6 +368,7 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
               night={night}
               nightRaces={nightRaces}
               pending={nightPending}
+              revision={revision}
               current={(row) => (
                 <>
                   {/* The write covers rounds whose own window is still shut, so only early check-in offers it */}

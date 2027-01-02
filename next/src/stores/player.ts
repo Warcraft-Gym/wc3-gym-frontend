@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { bnetBack } from "@/helpers/tags.mjs";
+import { kept } from "@/helpers/kept.mjs";
 import { sharedReadBy } from "@/helpers/shared-read.mjs";
 
 // One row of UserPublic.tags
@@ -10,8 +11,21 @@ export type LinkPrompt = { id: number; kind: "suggest" | "taken"; tag: string | 
 // What a merge check answers, each line in plain words
 export type MergePreview = { stops: string[]; removes: string[]; moves: string[] };
 
+// The last player row each key answered (a player takes up to three keys) and the last history of each player,
+// so a return visit draws at once
+const keptPlayers = kept<string, any>(60);
+const keptHistories = kept<number, any>(20);
+
 // Every event this player took part in, of every kind, and every opponent they met
-const readHistory = (player_id: number) => fetchWrapper.get(`${backendUrl}/users/${player_id}/history`);
+const readHistory = (player_id: number) =>
+  fetchWrapper.get(`${backendUrl}/users/${player_id}/history`).then((history: any) => {
+    keptHistories.set(player_id, history);
+    return history;
+  });
+
+// The kept answers, read without a request; the reads themselves still ask the backend every time
+export const keptPlayer = (key: number | string) => keptPlayers.get(String(key));
+export const keptPlayerHistory = (player_id: number) => keptHistories.get(player_id);
 
 const store = {
   async fetchPlayers() {
@@ -21,8 +35,11 @@ const store = {
   async fetchFilteredPlayers(query: string) {
     return await fetchWrapper.getAll(`${backendUrl}/users?${query}`);
   },
+  // The row is kept under the key asked, its id and its battle tag, the keys a profile address holds
   async getPlayer(player_id: number | string) {
-    return await fetchWrapper.get(`${backendUrl}/users/${encodeURIComponent(player_id)}`);
+    const row = await fetchWrapper.get(`${backendUrl}/users/${encodeURIComponent(player_id)}`);
+    for (const key of [player_id, row?.id, row?.battleTag]) if (key != null && key !== "") keptPlayers.set(String(key), row);
+    return row;
   },
   // Reads again on every call, which a card needs after a write
   playerHistory: readHistory,

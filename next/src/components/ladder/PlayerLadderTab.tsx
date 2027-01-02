@@ -40,12 +40,16 @@ export function PlayerLadderTab({
   const mdAndUp = useBreakpoint(MD_AND_UP);
   const ladderStore = useLadderStore();
 
-  const [data, setData] = useState<any>(null);
+  // A record that carries the season's rules draws in this render; otherwise the tab reads the row and the season
+  const carriesRules = Array.isArray(record?.achievement_rules);
+  const [read, setRead] = useState<any>(null);
   const [seasonLadder, setSeasonLadder] = useState<any>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showLocked, setShowLocked] = useState(false);
+  const data = carriesRules ? record : read;
 
   useEffect(() => {
+    if (carriesRules) return;
     let live = true;
     (async () => {
       try {
@@ -54,11 +58,11 @@ export function PlayerLadderTab({
         if (!live) return;
         // a read that answers clears the message the last one left
         setErrorMessage(null);
-        setData(row);
+        setRead(row);
         setSeasonLadder(season);
       } catch (error) {
         if (!live) return;
-        setData(null);
+        setRead(null);
         setErrorMessage((error as Error).message);
       }
     })();
@@ -90,13 +94,14 @@ export function PlayerLadderTab({
   const window = dayWindow(data?.per_day);
   const mmrDays = window ? fillDays(data.per_day, window.start, window.end) : [];
 
-  // The earned rules come with the player, the whole catalogue with the season
+  // The earned rules come with the player, the whole catalogue with the record or the season
   const earned: Badge[] = data?.achievements ?? [];
   const achievedPoints = achievementPoints(earned);
   const ladderPoints = (data?.wins ?? 0) * 3 + (data?.losses ?? 0);
 
   const won = new Set(earned.map((badge) => badge.id));
-  const locked: Badge[] = (seasonLadder?.achievement_rules ?? []).filter((rule: Badge) => !won.has(rule.id));
+  const rules: Badge[] = (carriesRules ? record.achievement_rules : seasonLadder?.achievement_rules) ?? [];
+  const locked: Badge[] = rules.filter((rule: Badge) => !won.has(rule.id));
 
   // Most games first, so the races he meets most sit on top
   const vs = data?.vs_race ?? {};

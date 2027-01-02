@@ -78,7 +78,7 @@ The image builds `next/` and serves it on port 5003. Every `NEXT_PUBLIC_` value 
 
 ## Authentication
 
-Sign-in is Discord, through the backend's `/auth/discord/start`; the backend hands back a session token. The admin-token login at `/admin-login` still works: the token is the one the backend reads from `ADMIN_TOKEN`, and every API request carries `Authorization: Bearer <token>`.
+Sign-in is Discord, through the backend's `/auth/discord/start`; the backend hands back a session token. The admin-token login at `/admin-login` still works: the token is the one the backend reads from `ADMIN_TOKEN`, and every API request carries `Authorization: Bearer <token>`. On a local host it is the way in: Discord cannot return there, so a build with `NEXT_PUBLIC_DEV_LOGIN=1` opens `/admin-login` for a signed-out visitor, and any other local build links to it from `/login`.
 
 ## Troubleshooting
 

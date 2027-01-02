@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { isLocalHost } from "@/helpers/local-sign-in.mjs";
 import { saveReturnUrl, takeReturnUrl } from "@/helpers/return-url.mjs";
 import { useAuth, useSeasonStore } from "@/stores";
 import { canSeeRole, homePath, metaOf } from "@/lib/routes";
@@ -36,20 +37,24 @@ export function Guard({ children }: { children: React.ReactNode }) {
   // between the super admin and a player
   const choosing = path === "/admin-login" && devLoginEnabled && !!user && !user.dev && !!me?.superadmin;
   const signedInOnLogin = (path === "/login" || path === "/admin-login") && !!me && !choosing;
+  // a local build with the dev login on signs in at /admin-login: Discord cannot return to a local host
+  const localSignIn = devLoginEnabled && hydrated && isLocalHost(window.location.hostname);
+  const loginDetour = localSignIn && path === "/login" && !me;
   const organizerOk = !meta.organizer || me?.role === "admin" || !!me?.organizer;
-  const allowed = !signedInOnLogin && organizerOk && (meta.role === "public" || (!!me && canSeeRole(me.role, meta.role)));
+  const allowed = !signedInOnLogin && !loginDetour && organizerOk && (meta.role === "public" || (!!me && canSeeRole(me.role, meta.role)));
 
   useEffect(() => {
     if (!hydrated || !seasonsReady || allowed) return;
     if (signedInOnLogin) return router.replace(takeReturnUrl(homePath(me!.role)));
+    if (loginDetour) return router.replace("/admin-login");
     if (!me) {
       saveReturnUrl(search.size ? `${path}?${search}` : path);
-      return router.replace("/login");
+      return router.replace(localSignIn ? "/admin-login" : "/login");
     }
     // a guest is not in the Discord server yet: the profile shows the join card, not a locked door
     router.replace(me.role === "guest" ? "/profile" : `/no-access?role=${organizerOk ? meta.role : "organizer"}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, seasonsReady, allowed, signedInOnLogin, me, path]);
+  }, [hydrated, seasonsReady, allowed, signedInOnLogin, loginDetour, me, path]);
 
   return hydrated && seasonsReady && allowed ? children : null;
 }

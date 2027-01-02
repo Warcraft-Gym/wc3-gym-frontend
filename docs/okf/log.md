@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2027-01-02
+
+* **Update**: on a local host a build with `NEXT_PUBLIC_DEV_LOGIN=1` sends a signed-out visitor to `/admin-login`, and `/login` goes there too; a local host without the switch shows "Sign in with the admin token" on `/login`. A deployment is unchanged. [Run locally](runbooks/run-locally.md), [session and auth](concepts/session-and-auth.md) and [the shell and routing](concepts/app-shell-and-routing.md) state it.
+
 ## 2027-01-01
 
 * **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list and its `GET /player-series`; a captain's "My GNL Season" also waits for the events reads.

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Note } from "@/components/ui/Note";
 import { DiscordJoinCard } from "@/components/DiscordJoinCard";
 import { backendUrl } from "@/helpers";
+import { isLocalHost } from "@/helpers/local-sign-in.mjs";
 import { useAuth } from "@/stores";
 import { discordMark } from "@/assets/discordMark.js";
 
@@ -98,6 +100,12 @@ export function LoginView() {
                 </svg>
               )}
               Sign in with Discord
+            </Button>
+          ) : null}
+          {/* Discord cannot return to a local host, so a local build offers the admin token login here */}
+          {!isCallback && !me && isLocalHost(window.location.hostname) ? (
+            <Button variant="ghost" className="mt-3 w-full" nativeButton={false} render={<Link href="/admin-login" />}>
+              Sign in with the admin token
             </Button>
           ) : null}
         </CardContent>

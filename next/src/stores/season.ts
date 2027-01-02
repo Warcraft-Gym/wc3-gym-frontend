@@ -4,6 +4,7 @@ import { findSeason, seasonSlug } from "@/helpers/season-slug.mjs";
 import { asSeason } from "@/helpers/season-phase.mjs";
 import { seasonWrite } from "@/helpers/season-wizard.mjs";
 import { byOldest } from "@/helpers/season-order.mjs";
+import { sharedRead } from "@/helpers/shared-read.mjs";
 import { box, useBox } from "./box";
 
 type Season = Record<string, any>;
@@ -24,14 +25,19 @@ export const gnlLeague = async () => {
   return league;
 };
 
+// The season list, read anew on every call
+const readSeasons = async () => {
+  const league = await gnlLeague();
+  const resp = await fetchWrapper.get(`${backendUrl}/events?league_id=${league.id}&kind=gnl`);
+  const rows = resp.map(asSeason).sort(byOldest);
+  patch({ seasons: rows });
+  return rows;
+};
+
+// The shell and a page that open together share the read that is out
+const sharedSeasons = sharedRead(readSeasons);
+
 const members = ({ seasons, current_season, selectedSeasonId }: SeasonState) => {
-  const fetchSeasons = async () => {
-    const league = await gnlLeague();
-    const resp = await fetchWrapper.get(`${backendUrl}/events?league_id=${league.id}&kind=gnl`);
-    const rows = resp.map(asSeason).sort(byOldest);
-    patch({ seasons: rows });
-    return rows;
-  };
   return {
     seasons,
     current_season,
@@ -44,9 +50,10 @@ const members = ({ seasons, current_season, selectedSeasonId }: SeasonState) => 
       return season ? seasonSlug(season) : String(id);
     },
     async ensureSeasons() {
-      if (!seasonBox.get().seasons.length) await fetchSeasons();
+      if (!seasonBox.get().seasons.length) await sharedSeasons();
     },
-    fetchSeasons,
+    fetchSeasons: readSeasons,
+    sharedSeasons,
     async fetchSeason(season_id: number | string) {
       const season = asSeason(await fetchWrapper.get(`${backendUrl}/events/${season_id}`));
       patch({ current_season: season });

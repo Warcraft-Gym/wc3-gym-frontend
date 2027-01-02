@@ -2,6 +2,8 @@
 
 ## 2027-01-01
 
+* **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list and its `GET /player-series`; a captain's "My GNL Season" also waits for the events reads.
+* **Update**: the shell and Home share one read of `GET /leagues` and the season list when they open together (`sharedSeasons`, built on `sharedRead`); `fetchSeasons()` always reads again. [Stores](concepts/stores.md).
 * **Add**: [the draft](pages/gnl-season.md) shows the day each player signed up, with the time on hover, and "N/A" where no time is stored.
 * **Update**: an admin gets the buttons "Signed-up players" and "Season page" on top of My Season on [Home](pages/member.md), as a captain does.
 * **Add**: an admin takes a player's signup back with "Remove from season" in the row menu of [Players](pages/players-and-stats.md); a player on a team leaves the team first.

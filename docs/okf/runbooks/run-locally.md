@@ -4,7 +4,7 @@ title: Run locally
 description: Install, copy the example environment, start the dev server against a local or the staging backend.
 resource: ../../../README.md
 tags: [deploy, tooling]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-27T12:00:00Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2027-01-02T12:00:00Z }
 stale_after: 2027-04-06T00:00:00Z
 sources:
   - id: source
@@ -23,7 +23,7 @@ sources:
 
 # Signing in locally
 
-A member session needs a backend with the Discord login set up: `DISCORD_CLIENT_SECRET` in its `.env`, its `FRONTEND_URL` naming this app, and its `/auth/discord/callback` listed as a redirect of the Discord application. The super admin session is `/admin-login` with the backend's admin token from its `.env`, and needs neither.
+The way in on a local host is `/admin-login` with the backend's admin token from its `.env`: the super admin session. With `NEXT_PUBLIC_DEV_LOGIN=1` a signed-out visitor of a local host lands there, and `/login` goes there too. Without it, `/login` on a local host shows "Sign in with the admin token" under the Discord button. A member session through Discord needs more than a local backend has by default: `DISCORD_CLIENT_SECRET` in its `.env`, its `FRONTEND_URL` naming this app, and its `/auth/discord/callback` listed as a redirect of the Discord application. Without those the Discord button leads nowhere on a local host.
 
 To test the app as a player, a captain or a guest without Discord, set `NEXT_PUBLIC_DEV_LOGIN=1` in `.env.local` and `DEV_LOGIN=1` in the local backend's `.env`, then restart both. Log in at `/admin-login` with the admin token, then choose "Sign in as a player" over "Continue as Super Admin": search a player, pick Player, Guest or Admin, and sign in. A player marked Captain signs in as a captain. Only players with a Discord id are listed. Set both values on a local machine only.
 
@@ -33,6 +33,6 @@ To test the app as a player, a captain or a guest without Discord, set `NEXT_PUB
 |---|---|---|
 | `NEXT_PUBLIC_BACKEND_URL` | `/api` | the base URL of every backend call; read once, throws when unset |
 | `PROXY_TARGET` | unset | the backend that `/api` reaches, from the shell |
-| `NEXT_PUBLIC_DEV_LOGIN` | `1` to test as a player | offers the local "Sign in as a player" card after the admin token login; never set on a deployment |
+| `NEXT_PUBLIC_DEV_LOGIN` | `1` for a local testing build | sends a signed-out visitor of a local host to `/admin-login`, and offers the local "Sign in as a player" card after the admin token login; never set on a deployment |
 
 Next inlines every `NEXT_PUBLIC_` value into the public bundle at build time; none is a secret. The environment beats the file.

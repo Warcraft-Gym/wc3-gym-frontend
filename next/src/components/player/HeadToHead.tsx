@@ -9,6 +9,7 @@ import { PlayerName } from "@/components/PlayerName";
 import { RaceIcon } from "@/components/RaceIcon";
 import { StatusAlert } from "@/components/StatusAlert";
 import { usePlayerStore } from "@/stores";
+import { keptPlayerHistory } from "@/stores/player";
 import { formatDateTime } from "@/helpers/datetime";
 import { eventLabel, EVENT_KINDS, titleOf } from "@/helpers/event-labels.mjs";
 import { record as recordFigure } from "@/helpers/figures.mjs";
@@ -51,16 +52,18 @@ function Matchup({ mine, theirs, count = 1 }: { mine: string; theirs: string; co
 /** Every opponent this player has met, in events of every kind, and every meeting behind the record */
 export function HeadToHead({ playerId }: { playerId: number }) {
   const playerStore = usePlayerStore();
-  const [opponents, setOpponents] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(!!playerId);
+  // A return visit draws the opponents of the kept history with no progress bar, and the read replaces them
+  const [opponents, setOpponents] = useState<Row[]>(() => keptPlayerHistory(playerId)?.opponents ?? []);
+  const [loading, setLoading] = useState(() => !!playerId && !keptPlayerHistory(playerId)?.opponents);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  // Another player starts from an empty card
+  // Another player starts from his kept opponents or an empty card
   const [shown, setShown] = useState(playerId);
   if (shown !== playerId) {
+    const keptOpponents: Row[] | undefined = keptPlayerHistory(playerId)?.opponents;
     setShown(playerId);
-    setOpponents([]);
+    setOpponents(keptOpponents ?? []);
     setErrorMessage(null);
-    setLoading(!!playerId);
+    setLoading(!!playerId && !keptOpponents);
   }
 
   const groups: Group[] = opponentRows(opponents).map((row: Row) => ({ key: row.opponent.id, label: `Meetings with ${row.opponent.name}`, row }));
@@ -73,7 +76,7 @@ export function HeadToHead({ playerId }: { playerId: number }) {
     if (!playerId) return;
     let live = true;
     playerStore
-      .playerHistory(playerId)
+      .sharedPlayerHistory(playerId)
       .then((history: Row) => live && setOpponents(history?.opponents ?? []))
       .catch(() => live && setErrorMessage("Could not load the head to head record."))
       .finally(() => live && setLoading(false));

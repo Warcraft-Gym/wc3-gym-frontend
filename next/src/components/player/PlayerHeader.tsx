@@ -4,13 +4,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/Icon";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toneClass } from "@/components/ui/tone";
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerTrophies } from "@/components/player/PlayerTrophies";
 import { RaceMmrChips } from "@/components/RaceMmrChips";
 import { W3CIcon } from "@/components/W3CIcon";
 import { W3CMmr } from "@/components/W3CMmr";
-import { openBlockedTimes, useSeason, useSeasonStore, useTeamStore } from "@/stores";
+import { openBlockedTimes, useTeamStore } from "@/stores";
 import { discordMark } from "@/assets/discordMark.js";
 import { syncedAgo, w3cPlayerUrl } from "@/helpers/w3c-stats.js";
 import { otherTags } from "@/helpers/tags.mjs";
@@ -39,23 +40,21 @@ export function PlayerHeader({
   onEdit,
 }: {
   player: Row; // the full user row
-  me?: Row | null; // the session, for the owner's own seasons
+  me?: Row | null; // the session: the seasons still running, with the owner's place in each
   owner?: boolean; // the viewer is this player, and may act
   editable?: boolean; // the viewer may open the edit dialog: the player himself, or an admin
   onEdit?: () => void;
 }) {
-  const { seasons } = useSeason();
-  const seasonStore = useSeasonStore();
   const teamStore = useTeamStore();
 
-  // The visitor's chips read the seasons and the teams, so the header loads both itself and does
-  // not wait on a sibling. The teams stay in a local list, so a season-scoped page keeps its own.
-  const [teams, setTeams] = useState<Row[]>([]);
+  // The visitor's chips read the teams, so the header loads them itself and does not wait on a
+  // sibling. The teams stay in a local list, so a season-scoped page keeps its own:
+  // null until the read answers, the list once it does, empty when it fails.
+  const [teams, setTeams] = useState<Row[] | null>(null);
   useEffect(() => {
     if (owner) return;
     let live = true;
-    seasonStore.ensureSeasons().catch(() => {});
-    teamStore.getTeamsBasic().then((rows: Row[]) => { if (live) setTeams(rows); }).catch(() => {});
+    teamStore.getTeamsBasic().then((rows: Row[]) => { if (live) setTeams(rows); }).catch(() => { if (live) setTeams([]); });
     return () => { live = false; };
     // the store's members are rebuilt every render, so the viewer's role drives the read
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,19 +67,26 @@ export function PlayerHeader({
   // the race of his newest signup; the profile race is one self-declared value
   const signupRace: string | undefined = (player.signup_seasons ?? []).slice().sort((a: Row, b: Row) => b.id - a.id).find((s: Row) => s.signup_race)?.signup_race ?? player.race;
 
-  // The seasons still running that he is in: his own from /me, another player's from
-  // his signups, the team from the roster row of that season.
+  // The seasons still running that he is in. /me lists every running season: the owner's place
+  // is on its rows, another player's is his signup, with the team from the roster row of that season.
+  // A visitor's chips are due before the teams answer: each such season whose stats row names a team.
+  const dueChips: Row[] = owner
+    ? []
+    : (player.signup_seasons ?? [])
+        .map((signup: Row) => (me?.seasons ?? []).find((s: Row) => s.id === signup.id))
+        .filter(Boolean)
+        .sort((a: Row, b: Row) => b.id - a.id)
+        .map((season: Row) => ({ season, teamId: (player.gnl_stats ?? []).find((stat: Row) => stat.season_id === season.id)?.team_id }))
+        .filter((chip: Row) => chip.teamId != null);
+  // While the teams read is out each due chip holds its place as a skeleton, so the header keeps its height
+  const chipsOut = teams === null && dueChips.length > 0;
   const seasonChips: Row[] = owner
     ? (me?.seasons ?? [])
         .filter((season: Row) => season.team)
         .map((season: Row) => ({ key: season.id, captain: season.captain, text: chipText(season.captain, season.team.name, season.name) }))
-    : (player.signup_seasons ?? [])
-        .map((signup: Row) => (seasons ?? []).find((s: Row) => s.id === signup.id) ?? signup)
-        .filter((season: Row) => season.phase && season.phase !== "complete")
-        .sort((a: Row, b: Row) => b.id - a.id)
-        .map((season: Row) => {
-          const teamId = (player.gnl_stats ?? []).find((stat: Row) => stat.season_id === season.id)?.team_id;
-          const team = teams.find((t) => t.id === teamId);
+    : dueChips
+        .map(({ season, teamId }: Row) => {
+          const team = (teams ?? []).find((t) => t.id === teamId);
           return team && { key: season.id, captain: false, text: chipText(false, team.name, season.name) };
         })
         .filter(Boolean);
@@ -118,14 +124,16 @@ export function PlayerHeader({
               ))}
             </div>
           ) : null}
-          {seasonChips.length ? (
+          {chipsOut || seasonChips.length ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              {seasonChips.map((chip) => (
-                <Badge key={chip.key} className={toneClass(chip.captain ? "primary" : null)}>
-                  {chip.captain ? <Icon name="mdi-shield-star" size={14} /> : null}
-                  {chip.text}
-                </Badge>
-              ))}
+              {chipsOut
+                ? dueChips.map((chip) => <Skeleton key={chip.season.id} className="skeleton h-5 w-40 max-w-full rounded-4xl" />)
+                : seasonChips.map((chip) => (
+                    <Badge key={chip.key} className={toneClass(chip.captain ? "primary" : null)}>
+                      {chip.captain ? <Icon name="mdi-shield-star" size={14} /> : null}
+                      {chip.text}
+                    </Badge>
+                  ))}
             </div>
           ) : null}
         </div>

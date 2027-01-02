@@ -10,6 +10,7 @@ import { Separator } from "@/components/ui/separator";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toneClass } from "@/components/ui/tone";
 import { CastChips, type CastSeries } from "@/components/CastChips";
+import { SkeletonRows } from "@/components/home/HomePanel";
 import { PlayerLadderTab } from "@/components/ladder/PlayerLadderTab";
 import { PlayerName } from "@/components/PlayerName";
 import { RaceIcon } from "@/components/RaceIcon";
@@ -28,10 +29,17 @@ import { foldNight } from "@/helpers/koth.mjs";
 import { isUnscored } from "@/helpers/season-phase.mjs";
 import { eventRows, openRowId } from "@/helpers/player-events.mjs";
 import { currentRound } from "@/helpers/rounds.mjs";
-import { cn } from "@/lib/utils";
+import { kept } from "@/helpers/kept.mjs";
+import { BUSY, cn } from "@/lib/utils";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Row = Record<string, any>;
+
+// What one settled read gave the card: the history and the per-event reads
+type Facts = { history: Row; seriesByEvent: Row; ladderByEvent: Row };
+const NO_FACTS: Facts = { history: {}, seriesByEvent: {}, ladderByEvent: {} };
+// The last settled facts per player id, so a return visit draws its rows at once and reads again behind them
+const keptFacts = kept<number, Facts>(20);
 
 // The backend's phase, in the words a player uses
 const STATE: Record<string, string> = { open: "Scheduled", commenced: "In progress", overdue: "In progress", complete: "Completed" };
@@ -94,12 +102,16 @@ export function PlayerSeasons({
   open,
   night = null,
   nightRaces = [],
+  pending = false,
+  revision = 0,
   current,
 }: {
   player: Row;
   open?: number; // the event expanded at first, whose body `current` draws
   night?: Row | null; // tonight's KOTH night, the GET /me/events row; null off the owner's page
   nightRaces?: string[]; // the races he entered that night on
+  pending?: boolean; // a read of the caller's that adds a row is still out
+  revision?: number; // the caller's saves on this visit: each one reads the card again
   current?: (row: Row) => React.ReactNode;
 }) {
   const mdAndUp = useBreakpoint(MD_AND_UP);
@@ -110,17 +122,19 @@ export function PlayerSeasons({
   const { seasons } = useSeason();
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [history, setHistory] = useState<Row>({});
-  const [seriesByEvent, setSeriesByEvent] = useState<Row>({});
-  const [ladderByEvent, setLadderByEvent] = useState<Row>({});
-  // Another player starts from an empty list, so no row of the last one reads as his
-  const [shown, setShown] = useState(player);
-  if (shown !== player) {
-    setShown(player);
+  // The facts on screen: the kept ones on a return visit, none until the first read of a first visit answers
+  const [facts, setFacts] = useState<Facts | null>(() => keptFacts.get(player.id) ?? null);
+  const { history, seriesByEvent, ladderByEvent } = facts ?? NO_FACTS;
+  // The read that settled last: loaded once this player has facts or a settled read, busy while the read of this revision is out
+  const [settled, setSettled] = useState<{ id: number; revision: number } | null>(null);
+  const loaded = facts !== null || settled?.id === player.id;
+  const busy = !(settled && settled.id === player.id && settled.revision === revision);
+  // Another player starts from his kept facts or an empty list, so no row of the last one reads as his; the same player after a save keeps his rows
+  const [shown, setShown] = useState(player.id);
+  if (shown !== player.id) {
+    setShown(player.id);
     setErrorMessage(null);
-    setHistory({});
-    setSeriesByEvent({});
-    setLadderByEvent({});
+    setFacts(keptFacts.get(player.id) ?? null);
   }
 
   // The history read names every event of every kind the player stood in; the season
@@ -163,41 +177,59 @@ export function PlayerSeasons({
     if (opened == null || opened === followed) setOpened(defaultOpen);
   }
 
-  // One history read for the whole accordion, the season list once, then one series
-  // read and one ladder read per event, for the row's own facts
+  // One history read for the whole accordion beside the season list, then one series read
+  // and one ladder read per event; the rows take every answer at once, so none moves as reads land
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        if (!seasonStore.seasons?.length) await seasonStore.fetchSeasons();
-        const read: Row = await playerStore.playerHistory(player.id);
-        if (!live) return;
-        setHistory(read);
-        await Promise.all((read.events ?? []).map(async (event: Row) => {
+        // the first read of a visit shares the head to head's; a read after a save reads again, so it holds the save
+        const historyRead = revision ? playerStore.playerHistory(player.id) : playerStore.sharedPlayerHistory(player.id);
+        const [, read] = await Promise.all([seasonStore.ensureSeasons(), historyRead]);
+        const answers = await Promise.all((read.events ?? []).map(async (event: Row) => {
           const id = event.season_id;
           // the ladder record is a GNL season's: the read has nothing to say about a cup
           const [series, ladder] = await Promise.all([
             seriesStore.playerSeries(id, player.id).catch(() => []),
             (event.kind ?? "gnl") === "gnl" ? ladderStore.userLadder(player.id, { seasonId: id }).catch(() => null) : null,
           ]);
-          if (!live) return;
-          setSeriesByEvent((was) => ({ ...was, [id]: series }));
-          setLadderByEvent((was) => ({ ...was, [id]: ladder }));
+          return { id, series, ladder };
         }));
+        if (!live) return;
+        const answered: Facts = {
+          history: read,
+          seriesByEvent: Object.fromEntries(answers.map(({ id, series }) => [id, series])),
+          ladderByEvent: Object.fromEntries(answers.map(({ id, ladder }) => [id, ladder])),
+        };
+        keptFacts.set(player.id, answered);
+        setFacts(answered);
       } catch (error) {
         if (live) setErrorMessage((error as Error).message);
+      } finally {
+        // a failed read is an answer too, so the skeleton never comes back after its alert is closed
+        if (live) setSettled({ id: player.id, revision });
       }
     })();
     return () => { live = false; };
-    // the store's members are rebuilt every render, so the player drives the read
+    // the store's members are rebuilt every render, so the player id and the caller's saves drive the read
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player]);
+  }, [player.id, revision]);
+
+  // Skeleton rows on a first load only; a read after a save or on a return visit keeps the rows and dims them
+  const firstLoad = (!loaded || pending) && !errorMessage;
 
   return (
     <>
       <StatusAlert modelValue={errorMessage} onClose={() => setErrorMessage(null)} />
-      {rows.length ? (
-        <Accordion className="@container" value={opened == null ? [] : [opened]} onValueChange={(value) => setOpened(value[0] ?? null)}>
+      {firstLoad ? (
+        <SkeletonRows rows={3} className="p-4" />
+      ) : rows.length ? (
+        <Accordion
+          className={cn("@container", BUSY)}
+          aria-busy={busy || undefined}
+          value={opened == null ? [] : [opened]}
+          onValueChange={(value) => setOpened(value[0] ?? null)}
+        >
           {rows.map((row) => {
             const action = nightAction(row);
             const delta = mmrDelta(row);
@@ -363,7 +395,7 @@ export function PlayerSeasons({
                       {row.ladder ? (
                         <>
                           <Separator className="mb-4" />
-                          <PlayerLadderTab player={player} seasonId={row.id} />
+                          <PlayerLadderTab player={player} seasonId={row.id} record={row.ladder} />
                         </>
                       ) : null}
                     </>
@@ -392,7 +424,8 @@ export function PlayerSeasons({
           })}
         </Accordion>
       ) : (
-        <div className="p-4 text-muted-foreground">No events yet.</div>
+        // the history holds its events list only once a read has answered
+        <div className="p-4 text-muted-foreground">{history.events ? "No events yet." : "Could not be loaded."}</div>
       )}
     </>
   );

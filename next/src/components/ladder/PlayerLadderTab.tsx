@@ -28,36 +28,48 @@ const badgeDate = (iso?: string) => (iso ? DateTime.fromISO(iso, { zone: "utc" }
 
 /** One player's ladder record in one season: points, record, MMR, versus race and
  *  achievements. The matches themselves stay on W3Champions, linked beside the tiles */
-export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: number }) {
+export function PlayerLadderTab({
+  player,
+  seasonId,
+  record,
+}: {
+  player: any;
+  seasonId: number;
+  record?: any; // his ladder row of that season, when the caller holds it already
+}) {
   const mdAndUp = useBreakpoint(MD_AND_UP);
   const ladderStore = useLadderStore();
 
-  const [data, setData] = useState<any>(null);
+  // A record that carries the season's rules draws in this render; otherwise the tab reads the row and the season
+  const carriesRules = Array.isArray(record?.achievement_rules);
+  const [read, setRead] = useState<any>(null);
   const [seasonLadder, setSeasonLadder] = useState<any>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showLocked, setShowLocked] = useState(false);
+  const data = carriesRules ? record : read;
 
   useEffect(() => {
+    if (carriesRules) return;
     let live = true;
     (async () => {
       try {
-        const row = await ladderStore.userLadder(player.id, { seasonId });
+        const row = record ?? (await ladderStore.userLadder(player.id, { seasonId }));
         const season = ladderStore.ladders[seasonId] ?? (await ladderStore.seasonLadder(seasonId));
         if (!live) return;
         // a read that answers clears the message the last one left
         setErrorMessage(null);
-        setData(row);
+        setRead(row);
         setSeasonLadder(season);
       } catch (error) {
         if (!live) return;
-        setData(null);
+        setRead(null);
         setErrorMessage((error as Error).message);
       }
     })();
     return () => { live = false; };
-    // the store's members are rebuilt every render, so the player and the season drive the read
+    // the store's members are rebuilt every render, so the player, the season and the record drive the read
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player, seasonId]);
+  }, [player, seasonId, record]);
 
   // The MMR line fills whatever width the block has, on the page and in the side panel alike
   const [plotWidth, setPlotWidth] = useState(0);
@@ -82,13 +94,14 @@ export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: n
   const window = dayWindow(data?.per_day);
   const mmrDays = window ? fillDays(data.per_day, window.start, window.end) : [];
 
-  // The earned rules come with the player, the whole catalogue with the season
+  // The earned rules come with the player, the whole catalogue with the record or the season
   const earned: Badge[] = data?.achievements ?? [];
   const achievedPoints = achievementPoints(earned);
   const ladderPoints = (data?.wins ?? 0) * 3 + (data?.losses ?? 0);
 
   const won = new Set(earned.map((badge) => badge.id));
-  const locked: Badge[] = (seasonLadder?.achievement_rules ?? []).filter((rule: Badge) => !won.has(rule.id));
+  const rules: Badge[] = (carriesRules ? record.achievement_rules : seasonLadder?.achievement_rules) ?? [];
+  const locked: Badge[] = rules.filter((rule: Badge) => !won.has(rule.id));
 
   // Most games first, so the races he meets most sit on top
   const vs = data?.vs_race ?? {};

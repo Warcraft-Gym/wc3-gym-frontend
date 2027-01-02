@@ -4,7 +4,7 @@ title: Players and stats
 description: The players list with the admin's tag controls, one player's page with his tags and the owner's actions, the season ladder and the Random stats helper.
 resource: ../../../next/src/app/(app)/players/PlayersView.tsx
 tags: [pages, players]
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-18T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2027-01-01T12:00:00Z }
 sources:
   - id: players
     resource: ../../../next/src/app/(app)/players/PlayersView.tsx
@@ -51,7 +51,7 @@ sources:
 
 | Path | Lowest role | View |
 |---|---|---|
-| `/players` | member | `PlayersView` |
+| `/players` | captain | `PlayersView` |
 | `/player/:id` | member | `PlayerView` |
 | `/ladder` | member | `LadderView` |
 | `/random-stats` | public | `RandomStatsView` |
@@ -62,9 +62,11 @@ sources:
 
 The player page is mainly a page to look at: the player's record, seasons, trophies and ladder. Its owner keeps a few actions there, but a player's tasks for the week start on Home, where the current season takes its answers and its series steps.
 
-**Players (`/players`).** Every player with their career row: the name, with a warning when W3Champions holds no stats or under twenty games for the main race, the race and MMR chips, the rating, the series record and the games record as "19 – 11 (63%)" from ten played up and "3 – 1" under ten, under a column title that names what it counts, the seasons played and the events entered. Filters: name, race, season (`?season=<slug>`), MMR range, and the "Show only" flags. The name search matches the name, the battle tag and every tag the player holds. A row opens the player page. An admin adds a player (name, battle tag, country, Discord tag and id, race), edits one (the edit dialog reads `GET /users/{id}` on open for the two Discord fields, which no list row carries), adds one to a season, syncs one from W3Champions, edits or deletes the career row, and deletes the player.
+**Players (`/players`).** Every player with their career row: the name, with a warning when W3Champions holds no stats or under twenty games for the main race, the Discord name on a captain's and an admin's list, the race and MMR chips, the rating, the series record and the games record as "19 – 11 (63%)" from ten played up and "3 – 1" under ten, under a column title that names what it counts, and the seasons: the newest GNL season the player signed up for, with a count that opens them all. On a phone a row keeps the name with the Discord name under it, the MMR of the best race with the count of the others, and the row menu; a long name is cut. Filters: name, race, season (`?season=<slug>`), MMR range, and the "Show only" flags. The name search matches the name, the battle tag, every tag the player holds and, on a captain's and an admin's list, the Discord name. A row opens the player page. An admin adds a player (name, battle tag, country, Discord tag and id, race), edits one (the edit dialog reads `GET /users/{id}` on open for the two Discord fields), adds one to a season, removes one from a season, syncs one from W3Champions, edits or deletes the career row, and deletes the player.
 
-The admin sees the same page with more on it. A Tags column shows the active tag and a count of the others, which opens the full list. "Show only" adds "Unlinked players", "No Discord" and "Claimed tags". The last two are server filters: each one reads `GET /users?no_discord=true` or `GET /users?tag_source=claim` once when it is picked, and the page keeps the full list for the person search. Like the other flags, two picked flags show a row that matches either. The row menu adds "Move tag" and "Merge into". "Move tag" picks one of the person's tags and a person to move it to. "Merge into" picks the person who stays, then runs the merge with `dry_run: true` and lists what stops the merge, what the merge removes and what it moves, in the backend's own words. The Merge button stays off while anything stops the merge. Both dialogs find a person by name or tag, and show his battle tag, tags and newest season so two people with one name read apart.
+The admin sees the same page with more on it. A Tags column shows the active tag and a count of the others, which opens the full list. The row menu stays at the right edge while a wide table scrolls sideways. "Show only" adds "Unlinked players", "No Discord" and "Claimed tags". The last two are server filters: each one reads `GET /users?no_discord=true` or `GET /users?tag_source=claim` once when it is picked, and the page keeps the full list for the person search. Like the other flags, two picked flags show a row that matches either. The row menu adds "Move tag" and "Merge into". "Move tag" picks one of the person's tags and a person to move it to. "Merge into" picks the person who stays, then runs the merge with `dry_run: true` and lists what stops the merge, what the merge removes and what it moves, in the backend's own words. The Merge button stays off while anything stops the merge. Both dialogs find a person by name or tag, and show his battle tag, tags and newest season so two people with one name read apart.
+
+"Remove from season" stands in the row menu of a player signed up to the season the page shows, or to the current season while the page shows every season. It asks first, naming the player and the season, then takes the signup back; the profile stays. A player on a team of that season answers 409: the page shows the backend's sentence and the signup stays until the player is off the team.
 
 **Actions on several players.** The admin's table opens with a checkbox column; a row with no player, a career row no one claims, has no checkbox. The header checkbox ticks or unticks the players on the page shown. Any number of players can be ticked, and the ticks stay while the admin pages or sorts; a change of the search, the race, the season, the MMR range or "Show only" clears them, so no ticked player is out of view. While a player is ticked, a bar names the count and offers "Add to season", "Sync W3C", "Delete" and "Clear"; above 960 px it sits over the table, and on a phone it is fixed above the tab bar, with room left under the list so the last row and the pager scroll clear of it. The page is Full on a phone.
 
@@ -103,6 +105,7 @@ The round answer is taken on Home's My Season panel and on the owner's own round
 | `player.moveTag` | `POST /users/{id}/tags/{tag_id}/move` with `{to_user_id}` |
 | `player.mergePlayer` | `POST /users/{id}/merge` with `{into_user_id, dry_run}` |
 | `season.addUserSignup` | `POST /events/{id}/signups` |
+| `season.removeUserSignup` | `DELETE /events/{id}/signups` |
 | `player_career_stats.update` | `PUT /stats/career/{id}` |
 | `player_career_stats.delete` | `DELETE /stats/career/{id}` |
 | `ladder.syncSeason` | `POST /events/{id}/ladder-sync` |

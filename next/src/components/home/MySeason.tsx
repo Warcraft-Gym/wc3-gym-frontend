@@ -210,8 +210,6 @@ export function MySeason({
   const { ahead, played } = homeRounds(cards);
   const captainTeam: Row | null = fixtures.flatMap((row) => [row.team1, row.team2]).find((team: Row) => Number(team?.id) === teamId) ?? null;
   const fixtureOf = (playday: number) => fixtures.find((row) => Number(row.playday) === Number(playday)) ?? null;
-  // a captain reads every match of the season there, and the older seasons through its picker
-  const links = season && seat ? <Link href={`/seasons/${seasonSlug(season)}`} className="text-on-banner underline">Season</Link> : null;
 
   const roundRow = (card: Row) => {
     const list: Row[] = card.seriesList ?? [];
@@ -286,7 +284,21 @@ export function MySeason({
   );
 
   return (
-    <HomePanel id="my-season" icon="mdi-sword-cross" title={season?.name ? `My GNL Season · ${shortName(season.name)}` : "My GNL Season"} order={order} action={loading ? null : links}>
+    <HomePanel id="my-season" icon="mdi-sword-cross" title={season?.name ? `My GNL Season · ${shortName(season.name)}` : "My GNL Season"} order={order}>
+      {/* a captain or an admin, signed up himself or not, scouts the signups before the draft; the season page
+          holds every match, and the older seasons through its picker */}
+      {!loading && season && (seat || viewer.isAdmin) ? (
+        <div className="mb-3 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" className="text-primary-text" nativeButton={false} render={<Link href={`/players?season=${seasonSlug(season)}`} />}>
+            <Icon name="mdi-account-group" />
+            Signed-up players
+          </Button>
+          <Button variant="outline" size="sm" className="text-primary-text" nativeButton={false} render={<Link href={`/seasons/${seasonSlug(season)}`} />}>
+            <Icon name="mdi-trophy-outline" />
+            Season page
+          </Button>
+        </div>
+      ) : null}
       {loading ? (
         <SkeletonRows rows={3} />
       ) : !season ? (

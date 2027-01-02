@@ -40,6 +40,20 @@ export const playersWithCareers = (players, careers) => {
   ];
 };
 
+// The rows of the players list in the order of one key: a row with no value
+// for it last in both directions, numbers by value, text in natural order. A
+// row with no value of its own reads its career row's value.
+export const sortPlayers = (rows, key, desc) => {
+  const valueOf = (row) => row[key] ?? row.career?.[key] ?? null;
+  return [...rows].sort((a, b) => {
+    const av = valueOf(a);
+    const bv = valueOf(b);
+    if (av == null || bv == null) return (av == null) - (bv == null);
+    const order = typeof av === 'number' && typeof bv === 'number' ? av - bv : String(av).localeCompare(String(bv), undefined, { numeric: true });
+    return desc ? -order : order;
+  });
+};
+
 // The player page path. The battle tag is the key, like w3champions; the id
 // serves rows that carry none, and old links.
 export const playerPath = (player) =>

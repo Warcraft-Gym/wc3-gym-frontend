@@ -21,7 +21,15 @@ export type SeasonSignupDialogHandle = { open: (preset?: { season?: Season | nul
 
 /** Signs one player up for one season by hand. The caller opens it through its ref, and may
  *  preset the season or the player, which the form then shows but does not take. */
-export function SeasonSignupDialog({ onAdded, ref }: { onAdded?: () => void; ref?: React.Ref<SeasonSignupDialogHandle> }) {
+export function SeasonSignupDialog({
+  onAdded,
+  players: listed,
+  ref,
+}: {
+  onAdded?: () => void;
+  players?: Player[]; // the list the caller already holds, so opening reads no second one
+  ref?: React.Ref<SeasonSignupDialogHandle>;
+}) {
   const playerStore = usePlayerStore();
   const seasonStore = useSeason();
 
@@ -33,8 +41,9 @@ export function SeasonSignupDialog({ onAdded, ref }: { onAdded?: () => void; ref
   const [race, setRace] = useState<string | null>(null);
   const [presetSeason, setPresetSeason] = useState<Season | null>(null);
   const [presetPlayer, setPresetPlayer] = useState<Player | null>(null);
-  // The ported player store keeps no rows, so the list the picker offers lives here
-  const [players, setPlayers] = useState<Player[]>([]);
+  // The player store keeps no rows, so the picker offers the caller's list or the one it read itself
+  const [read, setRead] = useState<Player[]>([]);
+  const players = listed ?? read;
 
   const selectedPlayer = players.find((player) => player.id === playerId) ?? null;
   const mmr = selectedPlayer && race ? getW3CMMR(selectedPlayer, race) : null;
@@ -60,7 +69,7 @@ export function SeasonSignupDialog({ onAdded, ref }: { onAdded?: () => void; ref
       setShow(true);
       try {
         if (!seasonStore.seasons.length) await seasonStore.fetchSeasons();
-        if (!players.length) setPlayers(await playerStore.fetchPlayers());
+        if (!listed && !read.length) setRead(await playerStore.fetchPlayers());
         if (!season?.id) setSeasonId(await resolveCurrentSeasonId());
       } catch (err) {
         console.error("Failed to load the signup dialog lists:", err);

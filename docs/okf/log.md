@@ -1,5 +1,9 @@
 # Bundle history
 
+## 2027-01-02
+
+* **Update**: [Players](pages/players-and-stats.md) is one card on the shared `DataTable`. Every cell is plain text or a figure, a row is one fixed height, the Discord name sits under the name, and a click on a row opens a detail row with every fact of the player. The columns hide by the width of the card. The page never covers itself: skeleton rows on a first load, the rows and a progress bar on a read after it. [The shared components](concepts/shared-components.md) state the two new `DataTable` props, and [data display](concepts/data-display.md) states the plain form of `RaceMmrChips`.
+
 ## 2027-01-01
 
 * **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list and its `GET /player-series`; a captain's "My GNL Season" also waits for the events reads.

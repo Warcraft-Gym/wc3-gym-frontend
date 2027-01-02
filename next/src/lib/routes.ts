@@ -27,7 +27,7 @@ export const ROUTES: { path: string; meta: RouteMeta }[] = [
   { path: "/player-series/:id/veto", meta: { role: "member" } },
   { path: "/fantasy-registration", meta: { role: "member" } },
   { path: "/players", meta: { role: "captain" } },
-  { path: "/player/:id", meta: { role: "member", season: true } },
+  { path: "/player/:id", meta: { role: "member" } },
   { path: "/seasons/:id", meta: { role: "member", season: true } },
   { path: "/seasons/:id/assign", meta: { role: "captain", season: true } },
   { path: "/seasons/:id/maps", meta: { role: "admin", nav: false, season: true } },

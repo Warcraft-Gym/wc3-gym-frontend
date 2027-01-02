@@ -28,7 +28,15 @@ const badgeDate = (iso?: string) => (iso ? DateTime.fromISO(iso, { zone: "utc" }
 
 /** One player's ladder record in one season: points, record, MMR, versus race and
  *  achievements. The matches themselves stay on W3Champions, linked beside the tiles */
-export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: number }) {
+export function PlayerLadderTab({
+  player,
+  seasonId,
+  record,
+}: {
+  player: any;
+  seasonId: number;
+  record?: any; // his ladder row of that season, when the caller holds it already
+}) {
   const mdAndUp = useBreakpoint(MD_AND_UP);
   const ladderStore = useLadderStore();
 
@@ -41,7 +49,7 @@ export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: n
     let live = true;
     (async () => {
       try {
-        const row = await ladderStore.userLadder(player.id, { seasonId });
+        const row = record ?? (await ladderStore.userLadder(player.id, { seasonId }));
         const season = ladderStore.ladders[seasonId] ?? (await ladderStore.seasonLadder(seasonId));
         if (!live) return;
         // a read that answers clears the message the last one left
@@ -55,9 +63,9 @@ export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: n
       }
     })();
     return () => { live = false; };
-    // the store's members are rebuilt every render, so the player and the season drive the read
+    // the store's members are rebuilt every render, so the player, the season and the record drive the read
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [player, seasonId]);
+  }, [player, seasonId, record]);
 
   // The MMR line fills whatever width the block has, on the page and in the side panel alike
   const [plotWidth, setPlotWidth] = useState(0);

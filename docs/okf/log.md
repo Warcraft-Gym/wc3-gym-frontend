@@ -1,5 +1,11 @@
 # Bundle history
 
+## 2027-01-02
+
+* **Update**: [one player's page](pages/players-and-stats.md) draws each card on its own reads and waits for no season list: the header and the Events card stand as skeleton bars until the player read answers, the Events card draws its rows in one step once all its reads have answered, and after a save it keeps its rows, dimmed, while it reads again.
+* **Update**: the Events card and the head-to-head card of a profile share one history read (`sharedPlayerHistory`, built on `sharedReadBy`), and a row's ladder tab draws from the ladder row the card holds. [Stores](concepts/stores.md).
+* **Add**: a card that reads again keeps its rows and dims them after 0.3 s (`BUSY`). [Shared components](concepts/shared-components.md).
+
 ## 2027-01-01
 
 * **Update**: each panel of [Home](pages/member.md) leaves its skeleton rows once its own reads are done: the two series panels wait for `GET /home/series` alone, the two event panels for the events reads, and "My GNL Season" for the season list and its `GET /player-series`; a captain's "My GNL Season" also waits for the events reads.

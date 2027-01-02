@@ -73,7 +73,7 @@ export function HeadToHead({ playerId }: { playerId: number }) {
     if (!playerId) return;
     let live = true;
     playerStore
-      .playerHistory(playerId)
+      .sharedPlayerHistory(playerId)
       .then((history: Row) => live && setOpponents(history?.opponents ?? []))
       .catch(() => live && setErrorMessage("Could not load the head to head record."))
       .finally(() => live && setLoading(false));

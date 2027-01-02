@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { bnetBack } from "@/helpers/tags.mjs";
+import { sharedReadBy } from "@/helpers/shared-read.mjs";
 
 // One row of UserPublic.tags
 export type PlayerTag = { id: number; tag: string; verified: boolean; active: boolean; source: string | null; first_seen: string | null; last_seen: string | null };
@@ -8,6 +9,9 @@ export type PlayerTag = { id: number; tag: string; verified: boolean; active: bo
 export type LinkPrompt = { id: number; kind: "suggest" | "taken"; tag: string | null; person_id: number | null; name: string | null; seasons: string[] };
 // What a merge check answers, each line in plain words
 export type MergePreview = { stops: string[]; removes: string[]; moves: string[] };
+
+// Every event this player took part in, of every kind, and every opponent they met
+const readHistory = (player_id: number) => fetchWrapper.get(`${backendUrl}/users/${player_id}/history`);
 
 const store = {
   async fetchPlayers() {
@@ -20,10 +24,10 @@ const store = {
   async getPlayer(player_id: number | string) {
     return await fetchWrapper.get(`${backendUrl}/users/${encodeURIComponent(player_id)}`);
   },
-  // Every event this player took part in, of every kind, and every opponent they met
-  async playerHistory(player_id: number) {
-    return await fetchWrapper.get(`${backendUrl}/users/${player_id}/history`);
-  },
+  // Reads again on every call, which a card needs after a write
+  playerHistory: readHistory,
+  // The events card and the head to head of one profile open together and share the read that is out
+  sharedPlayerHistory: sharedReadBy(readHistory),
   async updatePlayer(player: any) {
     await fetchWrapper.put(`${backendUrl}/users/${player.id}`, player);
   },

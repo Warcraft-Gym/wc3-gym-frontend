@@ -4,7 +4,7 @@ title: Shared components
 description: The pieces every page reuses, with the rules that decide when a player or team name links, opens a panel or is plain text, when a race icon may show, how a round strip and a roster are drawn, where the standings sit in a stage, how the veto board knows its side, how the series action bar is drawn, where the play-times dialog lives, how a page sends a player to Battle.net and back, what a control shows before its data arrives, and the notice a phone shows for a task that is easier on a computer.
 resource: ../../../DESIGN.md
 tags: [components, design]
-generated: { by: claude-code/claude-fable-5-2, at: 2026-12-14T02:20:00Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2027-01-02T03:47:11Z }
 sources:
   - id: design
     resource: ../../../DESIGN.md
@@ -108,6 +108,8 @@ A player verifies a battle tag with Battle.net from the page that asks for it, a
 # Loading
 
 A control draws no default before its data arrives. Until the data lands the control is inert, a skeleton or a disabled control with `aria-busy`, so a tap cannot write a value the reader never picked.
+
+A card that reads again keeps what it shows. Its rows stay, marked `aria-busy`, and dim to 60% after 0.3 s, so a fast answer does not flicker; the class list is `BUSY` in `next/src/lib/utils.ts`. Skeleton rows (`SkeletonRows`) are for a first load only.
 
 # RaceIcon
 

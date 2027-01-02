@@ -4,7 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Icon } from "@/components/ui/Icon";
+import { Skeleton } from "@/components/ui/skeleton";
 import { EditPlayerDialog, type EditPlayerDialogHandle } from "@/components/EditPlayerDialog";
+import { SkeletonRows } from "@/components/home/HomePanel";
 import { HeadToHead } from "@/components/player/HeadToHead";
 import { MyAccounts } from "@/components/player/MyAccounts";
 import { PlayerCasts } from "@/components/player/PlayerCasts";
@@ -18,7 +20,7 @@ import { RoundAnswer } from "@/components/RoundAnswer";
 import { SeriesActionBar } from "@/components/SeriesActionBar";
 import { StatusAlert } from "@/components/StatusAlert";
 import { usePanelLinks } from "@/hooks/player-panel";
-import { useAuth, useAvailabilityStore, useBlockedTimes, useEventStore, usePlayerStore, useSeason } from "@/stores";
+import { useAuth, useAvailabilityStore, useBlockedTimes, useEventStore, usePlayerStore, useSeason, useSeasonStore } from "@/stores";
 import { backendUrl, fetchWrapper } from "@/helpers";
 import { myNight, myRaces } from "@/helpers/koth.mjs";
 import { roundCards, sitOutUndo, waitingLines } from "@/helpers/rounds.mjs";
@@ -43,8 +45,11 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
   const eventStore = useEventStore();
   const playerStore = usePlayerStore();
   const { seasons } = useSeason();
+  const seasonStore = useSeasonStore();
 
   const [player, setPlayer] = useState<Row | null>(null);
+  // The player read is out: the page draws its skeleton until it answers or fails
+  const [reading, setReading] = useState(true);
   const editDialog = useRef<EditPlayerDialogHandle>(null);
   const scheduleDialog = useRef<ScheduleDialogHandle>(null);
   const reportDialog = useRef<ReportResultDialogHandle>(null);
@@ -64,6 +69,7 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
     let live = true;
     loaded.current = null;
     setPlayer(null);
+    setReading(true);
     setErrorMessage(null);
     playerStore
       .getPlayer(playerKey)
@@ -73,7 +79,8 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
         setPlayer(row);
         onLoaded?.(row);
       })
-      .catch((error: Error) => { if (live) setErrorMessage(error.message); });
+      .catch((error: Error) => { if (live) setErrorMessage(error.message); })
+      .finally(() => { if (live) setReading(false); });
     return () => { live = false; };
     // the store's members are rebuilt every render, so the key drives the read
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,6 +103,8 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
   // entered on. The events list folds it in.
   const [night, setNight] = useState<Row | null>(null);
   const [nightRaces, setNightRaces] = useState<string[]>([]);
+  // The owner's events card waits for the night read to settle, so the night never joins a drawn list
+  const [nightPending, setNightPending] = useState(owner);
 
   const loadNight = async () => {
     const row: Row | null = myNight(await eventStore.myEvents().catch(() => []));
@@ -115,12 +124,13 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
     setSeasonData({});
     setNight(null);
     setNightRaces([]);
+    setNightPending(owner);
   }
 
   useEffect(() => {
     if (!owner) return;
     (async () => {
-      await Promise.all([loadSeasons(), loadNight()]);
+      await Promise.all([loadSeasons(), loadNight().finally(() => setNightPending(false))]);
     })();
     // the store's members are rebuilt every render, so the viewer's role drives the reads
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,11 +157,20 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
 
   // The event row of the season list carries the check-in settings; the /me entry may not
   const fullSeason = (season: Row): Row => (seasons ?? []).find((row: Row) => row.id === season.id) ?? season;
+  // True once the season list has settled, answered or failed, so the cards never read the /me entry alone
+  const [seasonsSettled, setSeasonsSettled] = useState(seasons.length > 0);
+  useEffect(() => {
+    let live = true;
+    seasonStore.ensureSeasons().catch(() => {}).then(() => { if (live) setSeasonsSettled(true); });
+    return () => { live = false; };
+    // the store's members are rebuilt every render, so the list is read once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // The rounds of one season the player is in, or null while its read is out
+  // The rounds of one season the player is in, or null while its read or the season list is out
   const seasonCards = (season: Row): Row[] | null => {
     const answer = seasonData[season.id];
-    if (!answer) return null;
+    if (!answer || !seasonsSettled) return null;
     const full = fullSeason(season);
     return roundCards({
       rounds: answer.rounds ?? [],
@@ -341,6 +360,7 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
               open={openSeasonId}
               night={night}
               nightRaces={nightRaces}
+              pending={nightPending}
               current={(row) => (
                 <>
                   {/* The write covers rounds whose own window is still shut, so only early check-in offers it */}
@@ -397,6 +417,28 @@ export function PlayerProfile({ playerKey, onLoaded }: { playerKey: string; onLo
               <ReportResultDialog ref={reportDialog} onSaved={afterWrite} />
             </>
           ) : null}
+        </>
+      ) : reading ? (
+        // The first load draws the header and the events card in outline until the player read answers
+        <>
+          <Card className="card mb-6">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <Skeleton className="skeleton size-16 shrink-0 rounded-full" />
+                <div className="flex grow flex-col gap-2">
+                  <Skeleton className="skeleton h-7 w-48 max-w-full" />
+                  <Skeleton className="skeleton h-4 w-36 max-w-full" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="card gap-0 py-0">
+            <CardTitle className="flex items-center gap-2 banner bg-banner p-4 text-primary">
+              <Icon name="mdi-calendar-account" />
+              Events
+            </CardTitle>
+            <SkeletonRows rows={3} className="p-4" />
+          </Card>
         </>
       ) : null}
     </>

@@ -425,7 +425,7 @@ The test checks four things. Every declared ink passes 4.5:1 on its fill. A form
 These parts of the app break a rule above today.
 
 - In light, `win`, `loss`, `error`, `info`, `success` and `warning` name no `on-*` ink. A fill of one of those names picks its text colour by hand.
-- Status colours mark things that are not app states. The fantasy week rank chips use `success`, `info` and `warning`. Bench points use `warning`.
+- Status colours mark things that are not app states. Bench points use `warning`.
 - The fantasy bet-points chip colours its text in `win` or `loss`.
 - `LadderDayBars` is a fixed 224 px wide. Its stacked bars have a 1 px gap.
 - The result score of a round card names no outcome for a screen reader. It carries no "Won 2 – 1" or "Lost 1 – 2" as its title and label (`next/src/components/player/RoundCards.tsx`).
@@ -433,12 +433,12 @@ These parts of the app break a rule above today.
 - `LadderPlots`, `LadderDayBars` and `DivisionBracketing` carry no name for a screen reader.
 - No shared piece draws a result chip, a points pair, a stat tile or the result legend. Nine surfaces write their own `bg-win` and `bg-loss` chip, six write a points pair or a series score by hand, in three forms, and three write the result legend.
 - `primary` draws data in the games-per-day bars of the season report, `BadgeRarity`, `LadderLeaderboards`, the first row of the ladder table and the race rank badge of `FantasyScoreBreakdown`. `tier-5` draws achievement points in `LadderLeaderboards`.
-- A status token carries a data value, not a state, in the rank scale of `FantasyScoreBreakdown`, the points badge of the season page, and the ban and pick marks of `VetoBoard`. `secondary` marks data in four more places.
-- Coloured text carries a result outside the two exceptions: the weekly net and the bet results of `FantasyScoreBreakdown`, and the record chip of the head to head table. `win` and `loss` also colour a rating change, which is not a result.
+- A status token carries a data value, not a state, in the points badge of the season page and the ban and pick marks of `VetoBoard`. `secondary` marks data in four more places.
+- Coloured text carries a result outside the two exceptions: the record chip of the head to head table. `win` and `loss` also colour a rating change, which is not a result.
 - The random stats page and `MatchupCompare` show ladder figures with no W3C mark and no sync time.
-- The fantasy leaderboard and the ladder table do not right-align their numeric columns. The team page prints "0 – 0" for a round nobody played. The fantasy bets page writes a series score with a colon, and the fantasy dashboard sends a series score through `record`.
+- The team page prints "0 – 0" for a round nobody played. The edit dialog of the fantasy bets page writes a series score with a colon.
 - The "Edit profile" dialog still offers one race per player, and `PlayerHeader` and the games mark still fall back to it. That profile race is a legacy value, and no new data display reads it.
-- A win rate still gets a bar on the race cards of the season report (`RateBar`) and in the per-race table of `PlayerLadderTab`. A bar for a win rate is discouraged, by the maintainers' decision of 20 September 2026.
+- A win rate still gets a bar on the race cards of the season report (`RateBar`). A bar for a win rate is discouraged, by the maintainers' decision of 20 September 2026.
 - The dots in `DivisionBracketing` have a 1.5 px ring. A pinned dot's ring is `on-surface`.
 - The games mark the `games` prop draws holds a fixed twenty-game rule over two W3C seasons. The event settings carry a games floor and the number of W3C seasons it counts over, and that mark reads neither. One of its two surfaces, the players page, pairs nobody (`next/src/helpers/games-rule.mjs`). The mark the `warning` prop draws reads the event's own rule, because the board read applies it.
 - Some surfaces still print a synced time without the W3C mark, while the match page and the roster head draw it: the player header prints the time as a caption under the MMR chips (`next/src/components/player/PlayerHeader.tsx`), the entrants table reads "Read from w3champions ..." or "Never read from w3champions" (`next/src/app/(app)/events/[id]/entrants/EntrantsView.tsx`), and the season assign page and the season team page print the time with a tooltip alone (`next/src/app/(app)/seasons/[id]/assign/SeasonTeamAssignView.tsx`, `next/src/app/(app)/team/[id]/season/[season_id]/SeasonTeamDetailsView.tsx`).

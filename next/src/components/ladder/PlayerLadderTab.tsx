@@ -174,7 +174,6 @@ export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: n
                     <TableRow>
                       <TableHead>Race</TableHead>
                       <TableHead className="text-right">Record</TableHead>
-                      <TableHead />
                       <TableHead className="text-right">Rate</TableHead>
                       <TableHead className="text-right">Games</TableHead>
                     </TableRow>
@@ -196,11 +195,6 @@ export function PlayerLadderTab({ player, seasonId }: { player: any; seasonId: n
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
                         <span className="text-win">{row.w}</span> &ndash; <span className="text-loss">{row.l}</span>
-                      </TableCell>
-                      <TableCell className="w-[120px] @max-[700px]:w-[72px]">
-                        <div className="h-[6px] overflow-hidden rounded-[3px] bg-[rgba(var(--v-theme-on-surface),0.12)]">
-                          <div className="h-full rounded-[3px] bg-win" style={{ width: `${row.rate}%` }} />
-                        </div>
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground">{row.rate}%</TableCell>
                       <TableCell className="text-right text-muted-foreground">{row.total}</TableCell>

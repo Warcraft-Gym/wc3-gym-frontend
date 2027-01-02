@@ -583,7 +583,7 @@ export function SeasonDetailsView({ id }: { id: string }) {
                   ),
                 },
                 { id: "name", accessorKey: "name", header: "Name" },
-                { id: "long_name", accessorKey: "long_name", header: "Long Name" },
+                { id: "long_name", accessorKey: "long_name", header: "Long name" },
               ]}
             />
           </div>

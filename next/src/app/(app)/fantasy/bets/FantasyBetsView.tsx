@@ -321,7 +321,7 @@ export function FantasyBetsView() {
       id: "captain",
       // the accessor only makes the column sortable; the server orders on the key, not on this value
       accessorFn: (row: any) => row.user?.name ?? "",
-      header: "Fantasy Captain",
+      header: "Fantasy captain",
       cell: ({ row }: any) => (
         <>
           {/* no race: the fantasy captain bets, they don't play */}
@@ -368,10 +368,11 @@ export function FantasyBetsView() {
       id: "score",
       header: "Score",
       enableSorting: false,
+      meta: { className: "text-right" },
       cell: ({ row }: any) =>
         row.original.series ? (
           <div>
-            {row.original.series.player1_score || 0} : {row.original.series.player2_score || 0}
+            {row.original.series.player1_score || 0} – {row.original.series.player2_score || 0}
           </div>
         ) : (
           <div>-</div>
@@ -383,7 +384,7 @@ export function FantasyBetsView() {
       enableSorting: false,
       cell: ({ row }: any) => <Badge className={cn("font-medium", resultBadge(row.original.bet_result))}>{row.original.bet_result || "PENDING"}</Badge>,
     },
-    { id: "bet_points", accessorKey: "bet_points", header: "Points", cell: ({ row }: any) => row.original.bet_points || 0 },
+    { id: "bet_points", accessorKey: "bet_points", header: "Points", meta: { className: "text-right" }, cell: ({ row }: any) => row.original.bet_points || 0 },
     {
       id: "is_locked",
       header: "Locked",
@@ -461,7 +462,7 @@ export function FantasyBetsView() {
             </Button>
           </div>
 
-          <div className="px-0 md:px-4">
+          <div>
             <DataTable
               data={enrichedBets}
               columns={columns}

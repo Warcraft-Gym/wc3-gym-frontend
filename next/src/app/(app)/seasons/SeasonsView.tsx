@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -12,13 +13,13 @@ import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { toneClass } from "@/components/ui/tone";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { RowActions } from "@/components/RowActions";
 import { StatusAlert } from "@/components/StatusAlert";
 import { useDeleteDialog } from "@/hooks/delete-dialog";
-import { PHASE_LABEL } from "@/helpers/season-phase.mjs";
-import { SERIES_PER_FIXTURE } from "@/helpers/event-labels.mjs";
+import { SERIES_PER_FIXTURE, STATE_COLOR, STATE_LABEL } from "@/helpers/event-labels.mjs";
 import { seasonSlug } from "@/helpers/season-slug.mjs";
 import { useAuth, useSeason } from "@/stores";
 import { SeasonWizardDialog } from "./_wizard/SeasonWizardDialog";
@@ -27,7 +28,10 @@ type Season = Record<string, any>;
 // A column marked mobile:false hides below the md breakpoint. CSS does it, not a JS breakpoint,
 // so the server and the first client paint draw the same row.
 const MOBILE_HIDDEN = "hidden md:table-cell";
-type Column = { title: string; value: string; sortable: boolean; mobile?: boolean; actions?: boolean };
+type Column = { title: string; value: string; sortable: boolean; mobile?: boolean; actions?: boolean; numeric?: boolean };
+// event-labels.mjs is plain JS, so its records index by a known key; the seam widens them
+const stateColor = STATE_COLOR as Record<string, string>;
+const stateLabel = STATE_LABEL as Record<string, string>;
 
 export function SeasonsView() {
   const router = useRouter();
@@ -52,9 +56,9 @@ export function SeasonsView() {
 
   const tableHeader: Column[] = [
     { title: "Name", value: "name", sortable: true },
-    { mobile: false, title: "Rounds", value: "round_count", sortable: true },
-    { mobile: false, title: "Pick Ban", value: "pick_ban", sortable: false },
-    { mobile: false, title: SERIES_PER_FIXTURE, value: "series_per_round", sortable: true },
+    { mobile: false, title: "Rounds", value: "round_count", sortable: true, numeric: true },
+    { mobile: false, title: "Pick ban", value: "pick_ban", sortable: false },
+    { mobile: false, title: SERIES_PER_FIXTURE, value: "series_per_round", sortable: true, numeric: true },
     { title: "Phase", value: "phase", sortable: true },
     ...(isAdmin ? [{ title: "", value: "actions", sortable: false, actions: true }] : []),
   ];
@@ -236,7 +240,7 @@ export function SeasonsView() {
                     {tableHeader.map((column) => (
                       <TableHead
                         key={column.value}
-                        className={`${column.actions ? "text-end" : ""} ${column.mobile === false ? MOBILE_HIDDEN : ""} ${sort.value === column.value ? "text-primary-text" : ""}`}
+                        className={`${column.actions ? "text-end" : ""} ${column.numeric ? "text-right" : ""} ${column.mobile === false ? MOBILE_HIDDEN : ""} ${sort.value === column.value ? "text-primary-text" : ""}`}
                       >
                         {/* a sortable header is a button, so Tab and Enter reach the sort */}
                         {column.sortable ? (
@@ -261,11 +265,11 @@ export function SeasonsView() {
                       <TableCell>
                         <strong>{item.name}</strong>
                       </TableCell>
-                      <TableCell className={`${MOBILE_HIDDEN} tnum`}>{item.round_count}</TableCell>
+                      <TableCell className={`${MOBILE_HIDDEN} tnum text-right`}>{item.round_count}</TableCell>
                       <TableCell className={MOBILE_HIDDEN}>{item.pick_ban}</TableCell>
-                      <TableCell className={`${MOBILE_HIDDEN} tnum`}>{item.series_per_round}</TableCell>
+                      <TableCell className={`${MOBILE_HIDDEN} tnum text-right`}>{item.series_per_round}</TableCell>
                       <TableCell>
-                        {PHASE_LABEL[item.phase as keyof typeof PHASE_LABEL] ?? ""}
+                        <Badge className={toneClass(stateColor[item.phase])}>{stateLabel[item.phase]}</Badge>
                         {item.phase === "overdue" ? (
                           <Tooltip>
                             <TooltipTrigger render={<span />}>

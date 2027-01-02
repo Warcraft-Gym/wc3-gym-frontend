@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 const playerColumns: GroupedColumn[] = [
   { key: "player", title: "Player" },
   { key: "mmr", title: "W3C MMR", align: "right" },
-  { key: "record", title: "GNL Record", align: "right" },
-  { key: "player_pts", title: "Player Points", align: "right" },
-  { key: "bench_pts", title: "Bench Points", align: "right" },
+  { key: "record", title: "GNL record", align: "right" },
+  { key: "player_pts", title: "Player points", align: "right" },
+  { key: "bench_pts", title: "Bench points", align: "right" },
   { key: "total", title: "Total", align: "right" },
 ];
 
@@ -132,9 +132,9 @@ export function FantasyScoreBreakdown({
               <TableHeader>
                 <TableRow>
                   <TableHead>Team</TableHead>
-                  <TableHead>Final Score</TableHead>
-                  <TableHead>Points Against</TableHead>
-                  <TableHead>Points Available</TableHead>
+                  <TableHead className="text-right">Final score</TableHead>
+                  <TableHead className="text-right">Points against</TableHead>
+                  <TableHead className="text-right">Points available</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -142,9 +142,9 @@ export function FantasyScoreBreakdown({
                   <TableCell className="font-bold">
                     <TeamName team={draftedTeam(breakdown.team_breakdown)} />
                   </TableCell>
-                  <TableCell>{breakdown.team_breakdown.final_score}</TableCell>
-                  <TableCell>{breakdown.team_breakdown.points_against}</TableCell>
-                  <TableCell>{breakdown.team_breakdown.points_available}</TableCell>
+                  <TableCell className="text-right">{breakdown.team_breakdown.final_score}</TableCell>
+                  <TableCell className="text-right">{breakdown.team_breakdown.points_against}</TableCell>
+                  <TableCell className="text-right">{breakdown.team_breakdown.points_available}</TableCell>
                 </TableRow>
               </TableBody>
             </table>
@@ -168,24 +168,22 @@ export function FantasyScoreBreakdown({
               <TableHeader>
                 <TableRow>
                   <TableHead>Team</TableHead>
-                  <TableHead>Achievement points</TableHead>
-                  <TableHead>Rank</TableHead>
-                  <TableHead>Points</TableHead>
+                  <TableHead className="text-right">Achievement points</TableHead>
+                  <TableHead className="text-right">Rank</TableHead>
+                  <TableHead className="text-right">Points</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 <TableRow>
                   <TableCell className="font-bold">
-                    <span className="inline-flex items-center gap-2">
-                      <img className={ICON} src={teamImageUrl(breakdown.grind_breakdown.team_id)} onError={showDefaultTeamImage} alt="" />
-                      {breakdown.grind_breakdown.team_name}
-                    </span>
+                    {/* the grind pick carries no logo URL, so the logo is the one the header line above reads */}
+                    <TeamName team={{ ...draftedTeam(breakdown.grind_breakdown), icon_url: teamImageUrl(breakdown.grind_breakdown.team_id) }} />
                   </TableCell>
-                  <TableCell>{breakdown.grind_breakdown.achievement_points}</TableCell>
-                  <TableCell>
+                  <TableCell className="text-right">{breakdown.grind_breakdown.achievement_points}</TableCell>
+                  <TableCell className="text-right">
                     {breakdown.grind_breakdown.rank} of {breakdown.grind_breakdown.teams}
                   </TableCell>
-                  <TableCell>{breakdown.grind_breakdown.points}</TableCell>
+                  <TableCell className="text-right">{breakdown.grind_breakdown.points}</TableCell>
                 </TableRow>
               </TableBody>
             </table>
@@ -229,7 +227,7 @@ export function FantasyScoreBreakdown({
                   <TableCell className="text-right">{week.ratio.toFixed(2)}</TableCell>
                   <TableCell className="text-right">
                     {week.rank ? (
-                      <Badge className={week.rank === 1 ? "bg-success text-on-success" : week.rank === 2 ? "bg-info text-on-info" : "bg-warning text-on-warning"}>#{week.rank}</Badge>
+                      <Badge variant="outline">#{week.rank}</Badge>
                     ) : (
                       <span className="text-muted-foreground">-</span>
                     )}
@@ -345,7 +343,7 @@ export function FantasyScoreBreakdown({
                   <TableCell>Round {week.week}</TableCell>
                   <TableCell className="text-muted-foreground">{week.summary}</TableCell>
                   <TableCell className="text-right">
-                    <strong className={week.net >= 0 ? "text-win" : "text-loss"}>
+                    <strong>
                       {week.net > 0 ? "+" : ""}
                       {week.net}
                     </strong>
@@ -374,7 +372,7 @@ export function FantasyScoreBreakdown({
                         <span>{bet.series}</span>
                       )}
                     </td>
-                    <td className={cn("text-right", bet.won ? "text-win" : "text-loss")}>
+                    <td className="text-right">
                       {bet.result > 0 ? "+" : ""}
                       {bet.result}
                     </td>

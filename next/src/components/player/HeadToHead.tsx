@@ -158,7 +158,7 @@ export function HeadToHead({ playerId }: { playerId: number }) {
                   {meeting.my_score != null && meeting.their_score != null ? (
                     <>
                       <Badge className={recordTone(meeting.my_score, meeting.their_score)}>
-                        {recordFigure(meeting.my_score, meeting.their_score) ?? "—"}
+                        {`${meeting.my_score} – ${meeting.their_score}`}
                       </Badge>
                       <span className={`${CAPTION} ml-1`}>games</span>
                     </>

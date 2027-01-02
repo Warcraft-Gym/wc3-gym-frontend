@@ -57,7 +57,7 @@ export function DraftMmrCell({ live, draft, canEdit, onChange, player }: {
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center justify-end gap-1">
       <span className="tnum">
         {draft != null ? (
           <>

@@ -312,8 +312,8 @@ export function RandomStatsView() {
             <TableHeader>
               <TableRow>
                 <TableHead className="text-left">Opponent race</TableHead>
-                <TableHead className="text-right text-win">Wins</TableHead>
-                <TableHead className="text-right text-loss">Losses</TableHead>
+                <TableHead className="text-right">Wins</TableHead>
+                <TableHead className="text-right">Losses</TableHead>
                 <TableHead className="text-right">Total</TableHead>
                 <TableHead className="min-w-[90px] text-right">Win %</TableHead>
               </TableRow>
@@ -330,10 +330,8 @@ export function RandomStatsView() {
                   <TableCell className="text-right font-bold tnum text-win">{matchup.wins}</TableCell>
                   <TableCell className="text-right font-bold tnum text-loss">{matchup.losses}</TableCell>
                   <TableCell className="text-right tnum">{matchup.wins + matchup.losses}</TableCell>
-                  <TableCell className="text-right">
-                    <Badge variant="secondary" className="tnum">
-                      {Math.round(matchup.wins / (matchup.wins + matchup.losses) * 100)}%
-                    </Badge>
+                  <TableCell className="text-right tnum">
+                    {Math.round(matchup.wins / (matchup.wins + matchup.losses) * 100)}%
                   </TableCell>
                 </TableRow>
               ))}
@@ -345,10 +343,8 @@ export function RandomStatsView() {
                 <TableCell className="text-right font-bold tnum text-win">{data.wins}</TableCell>
                 <TableCell className="text-right font-bold tnum text-loss">{data.losses}</TableCell>
                 <TableCell className="text-right font-bold tnum">{data.wins + data.losses}</TableCell>
-                <TableCell className="text-right">
-                  <Badge className="tnum">
-                    {Math.round(data.wins / (data.wins + data.losses) * 100)}%
-                  </Badge>
+                <TableCell className="text-right font-bold tnum">
+                  {Math.round(data.wins / (data.wins + data.losses) * 100)}%
                 </TableCell>
               </TableRow>
             </TableFooter>

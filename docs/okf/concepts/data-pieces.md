@@ -4,7 +4,7 @@ title: Data pieces
 description: Every shared piece that shows league data, by group, with where it lives, when to use it and which piece to use instead.
 resource: ../../../DESIGN.md
 tags: [design, components]
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-15T16:00:00Z }
+generated: { by: claude-code/claude-fable-5-2, at: 2027-01-02T12:00:00Z }
 sources:
   - id: design
     resource: ../../../DESIGN.md
@@ -49,7 +49,7 @@ A row names the piece, the file that holds it, the reader question it answers, a
 | `W3CMmr` | `next/src/components/W3CMmr.tsx` | A column or a line names a ladder MMR. | The number is a series rating passed in by the row; the row already names its race. |
 | `RaceMmrChips` | `next/src/components/RaceMmrChips.tsx` | The reader asks which MMR a player holds. | The surface needs one number for one race; then the `PlayerName` line reads it. |
 | `TeamRoster` aligned player line | `next/src/components/TeamRoster.tsx` | The surface lists one team's roster for one event. | The player line stands free in a sentence or a cell; then `PlayerName`. |
-| `SyncedLine`, and the faced races of `PlayerBlock` | `next/src/app/(app)/match/[id]/match-cells.tsx`, `next/src/app/(app)/match/[id]/plan/PlayerBlock.tsx` | The reader picks an opponent. | The row has no season history. |
+| `SyncedLine`, and the faced races of `PlayerBlock` | `next/src/components/SyncedLine.tsx`, `next/src/app/(app)/match/[id]/plan/PlayerBlock.tsx` | The reader picks an opponent. | The row has no season history. |
 
 # Result marks
 

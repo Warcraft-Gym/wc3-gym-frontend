@@ -10,7 +10,8 @@ import { SeriesCard } from "@/components/SeriesCard";
 import { toneClass } from "@/components/ui/tone";
 import { formatDateTime } from "@/helpers/datetime";
 import { timeMissing } from "@/helpers/schedule.mjs";
-import { SyncedLine, type Row } from "./match-cells";
+import { SyncedLine } from "@/components/SyncedLine";
+import { type Row } from "./match-cells";
 
 const WON_FILL = "bg-win text-on-win";
 const NEUTRAL_FILL = "bg-muted text-foreground";
